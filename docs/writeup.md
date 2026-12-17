@@ -1,6 +1,6 @@
 # GridGuard: hot water on time, and a building that stays within its power budget
 
-> DRAFT (Dec 17). Before submitting: fill in the links, re-check every number against the final AWS run, and
+> DRAFT (updated Dec 18, 01:15 IST). Before submitting: fill in the links, re-check every number against the final AWS run, and
 > remove this note. Every building figure here is **modelled** (a simulated building), not measured site data.
 
 **Team Alpha (4GV9E4):** Shanvi Verma, Manas Mishra · AWS Winter Hacks 2026
@@ -49,24 +49,34 @@ building stays under a 68 kW planning budget (4 kW below the 72 kW ceiling).
 | Amazon API Gateway | HTTP API with a Cognito JWT authorizer and throttling |
 | Amazon Cognito | Email sign-up, admin and resident groups; residents are bound to their flat |
 | Amazon EventBridge | Replans every 5 minutes as a safety net |
-| Amazon Bedrock | Optional admin summary from computed metrics, number-checked; deterministic template if unavailable |
+| Amazon Bedrock | Optional admin summary from computed metrics, number-checked; deterministic template if unavailable (the live site currently uses the template) |
 | AWS Amplify Hosting | The React web app, deployed on every push |
 | Amazon CloudWatch | Logs, fault-alert log lines, Lambda metrics |
 | AWS Budgets | Spending alert on the account |
 | AWS SAM | The whole backend as one template (`infra/template.yaml`) |
 
 ## Results (modelled: 100 seeded mornings × 50 flats, identical inputs)
-| Mode | Avg peak | Worst peak | Mornings above 72 kW | Ready on time |
-|---|---|---|---|---|
-| Unmanaged | 80.3 kW | 96.3 kW | 95 / 100 | 76.7 % |
-| Individual timers | 82.2 kW | 100.4 kW | 95 / 100 | 99.1 % |
-| **GridGuard** | **67.4 kW** | **70.6 kW** | **0 / 100** | **99.1 %** |
+| Mode | Avg peak | Worst peak | Mornings above 72 kW | Min above 68 kW per morning | Ready on time | Energy / cost per morning |
+|---|---|---|---|---|---|---|
+| Unmanaged | 80.3 kW | 96.3 kW | 95 / 100 | 34.5 | 76.7 % | 58.7 kWh · ₹470 |
+| Individual timers | 82.2 kW | 100.4 kW | 95 / 100 | 31.4 | 99.1 % | 58.7 kWh · ₹470 |
+| **GridGuard** | **67.4 kW** | **70.6 kW** | **0 / 100** | **0.2** | **99.1 %** | 58.5 kWh · ₹468 |
+
+Cost uses an assumed scenario tariff of ₹8/kWh for the whole building.
 
 - The average morning peak is **16 % lower than unmanaged** (18 % lower than timers).
 - **Every flat GridGuard schedules was ready on time on all 100 mornings.** The 0.9 % that were late are the two flats that opted out (F13, F37). Their geysers run on their own thermostat, the same in every mode.
 - **Fairness under stress:** with a much heavier morning base load (a 20 kW bump instead of 9 kW), some delays can't be avoided. They fell on 7 different flats, and no flat was late on more than one morning. The building still never went above 72 kW. (`simulator/benchmark.py --morning-bump-kw 20`)
 - Energy is about the same in every mode: GridGuard shifts *when* geysers heat; it doesn't reduce how much water is heated.
-- The fault check raised **0 false alarms** across the benchmark. A stuck thermostat was flagged about **8 min (15 L) / 14 min (25 L)** after a healthy cycle would have ended.
+- The fault check raised **0 false alarms** across the benchmark. A stuck thermostat was flagged on average **8.3 min (15 L) / 13.5 min (25 L)** after a healthy cycle would have ended.
+
+## Seen working on AWS (live runs, Dec 17–18)
+The 50 geysers are simulated, but they talk to the real AWS stack over IoT Core, and every step below was checked in DynamoDB and CloudWatch.
+- **Pre-heat:** 30 morning requests → 30 plans → every command accepted by its geyser; 20 geysers heated together at about 62 kW, never above 68 kW. A ready-by time set in the web app became a plan and a command in about 3 seconds.
+- **Load balancing:** switching the water pump on or off triggered a new plan within seconds, and the building stayed at 58–59 kW.
+- **Fault:** an injected stuck thermostat on F07 opened exactly one alert in the admin view (1.24 kWh against a 1.22 kWh threshold, using a labelled demo fast-forward); clearing it resolved the alert.
+- **Offline:** with the cloud disconnected, 18 geysers kept heating from their cached plans; on reconnect every plan was resent.
+- **Privacy:** the API refused a resident of F01 who asked for F02's plan (HTTP 403); a newly signed-up resident landed straight in their own flat's view.
 
 ## Limits and next steps
 - Everything is simulated: virtual geysers and an assumed building (22–31 kW base load, 5 kW pump). A pilot needs smart plugs or relay modules and a real meter feed.
