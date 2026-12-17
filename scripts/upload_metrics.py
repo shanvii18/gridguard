@@ -2,7 +2,7 @@
 GET /metrics then serves per-mode averages to the UI and the Bedrock report.
 
 Usage:
-  .venv/Scripts/python scripts/upload_metrics.py results/metrics.json --profile gridguard [--dry-run]
+  .venv/Scripts/python scripts/upload_metrics.py results/metrics.json [--profile default] [--dry-run]
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from gridguard_shared.contract import ContractError, Metrics  # noqa: E402
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file", type=Path)
-    ap.add_argument("--profile", default="gridguard")
+    ap.add_argument("--profile", default="default")
     ap.add_argument("--region", default="us-east-1")
     ap.add_argument("--table", default="gridguard-dev-metrics")
     ap.add_argument("--dry-run", action="store_true")

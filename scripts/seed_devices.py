@@ -5,7 +5,7 @@ Input: a JSON list of Device objects, e.g. simulator/devices.json:
   [{"flat_id": "F01", "tank_l": 15, "rated_kw": 2, "mode": "managed", "plan_version": 0}, ...]
 
 Usage:
-  .venv/Scripts/python scripts/seed_devices.py simulator/devices.json --profile gridguard [--dry-run]
+  .venv/Scripts/python scripts/seed_devices.py simulator/devices.json [--profile default] [--dry-run]
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from gridguard_shared.contract import ContractError, Device  # noqa: E402
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file", type=Path)
-    ap.add_argument("--profile", default="gridguard")
+    ap.add_argument("--profile", default="default")
     ap.add_argument("--region", default="us-east-1")
     ap.add_argument("--table", default="gridguard-dev-devices")
     ap.add_argument("--dry-run", action="store_true")

@@ -34,7 +34,7 @@ building stays under a 68 kW planning budget (4 kW below the 72 kW ceiling).
 - **Physics:** heating time `t = m × 4.186 × ΔT / P × 1.25` (loss factor). A 15 L tank from 12 to 55 °C at 2 kW takes about 28 min.
 - **Scheduler:** greedy and deadline-aware, in 5-minute slots over a 90-minute window before each ready-by time.
   - Each slot's forecast base load plus scheduled geysers must stay ≤ 68 kW.
-  - Earliest deadline first, then the flat that was delayed most recently.
+  - Earliest deadline first; ties go to a tie-break that changes every day, so the same flat doesn't always wait.
   - At most two heating segments per flat, and a 15-minute plan lock except for safety events (pump or load jump).
   - If a flat can't be ready in time, it gets an honest earliest-ready time (ETA) instead of a broken promise.
 - **Fault rule:** a cycle is flagged when its energy exceeds 1.3 × the physics model's energy for that tank and target, **and** the geyser is drawing ≥ 90 % of its rated power. It is rule-based, not ML, and advisory only: it never switches a geyser off.
@@ -63,6 +63,8 @@ building stays under a 68 kW planning budget (4 kW below the 72 kW ceiling).
 | **GridGuard** | **67.4 kW** | **70.6 kW** | **0 / 100** | **99.1 %** |
 
 - The average morning peak is **16 % lower than unmanaged** (18 % lower than timers).
+- **Every flat GridGuard schedules was ready on time on all 100 mornings.** The 0.9 % that were late are the two flats that opted out (F13, F37). Their geysers run on their own thermostat, the same in every mode.
+- **Fairness under stress:** with a much heavier morning base load (a 20 kW bump instead of 9 kW), some delays can't be avoided. They fell on 7 different flats, and no flat was late on more than one morning. The building still never went above 72 kW. (`simulator/benchmark.py --morning-bump-kw 20`)
 - Energy is about the same in every mode: GridGuard shifts *when* geysers heat; it doesn't reduce how much water is heated.
 - The fault check raised **0 false alarms** across the benchmark. A stuck thermostat was flagged about **8 min (15 L) / 14 min (25 L)** after a healthy cycle would have ended.
 
