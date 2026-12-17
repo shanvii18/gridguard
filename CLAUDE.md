@@ -20,7 +20,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | # | Feature | Code | AWS | Accept | What "done" means |
 |---|---|---|---|---|---|
 | A | AWS foundation: one SAM stack (6 tables, ingest/scheduler/API Lambdas, IoT rules, Cognito, HTTP API, budget) | ✅ | ✅ | ✅ | changeset reviewed by Shanvi → stack CREATE_COMPLETE |
-| B | Live pipeline: `simulator/run_live.py` → IoT Core → ingest Lambda → DynamoDB | ✅ | ⬜ | ⬜ | 50 flats + building visible in `telemetry` within 1 min |
+| B | Live pipeline: `simulator/run_live.py` → IoT Core → ingest Lambda → DynamoDB | ✅ | ✅ | ✅ | 50 flats + building visible in `telemetry` within 1 min |
 | 5 | 50-device digital twin | ✅ | ⬜ | ⬜ | admin tower shows live states for all 50 |
 | 1 | Smart pre-heat (ready-by → slots) | ✅ | ⬜ | ⬜ | request → plan + command on `gridguard/cmd/F07` within 10 s |
 | 2 | Recurring routines (presets) | ✅ | ⬜ | ⬜ | weekday routine plans the next IST weekday |
