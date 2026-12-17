@@ -136,7 +136,7 @@ export async function logout() {
   await signOut()
 }
 
-/** Cognito password policy (infra/template.yaml): 10+ chars, upper, lower, number. */
+/** Cognito password policy (infra/template.yaml): 6+ chars, upper, lower, number, special character. */
 export function passwordProblems(pw) {
   const out = []
   if (pw.length < 6) out.push('6+ characters')
