@@ -1,0 +1,6 @@
+# Local development dependencies for BOTH team members (simulator, tests, AWS scripts).
+# Install:  python -m pip install -r requirements-dev.txt   (inside .venv)
+# Adding a dependency? Add it here AND log it in CLAUDE.md "Setup & requirements" → "Change log".
+pytest>=8
+boto3>=1.34
+awsiotsdk>=1.21

@@ -6,7 +6,8 @@ Goal (Day-1 exit gate): **telemetry stored in DynamoDB + baseline graph.**
 - [ ] Install AWS CLI v2: `winget install Amazon.AWSCLI`
 - [ ] Install AWS SAM CLI: `winget install Amazon.SAM-CLI`
 - [ ] Restart the terminal → `aws --version` and `sam --version`
-- [ ] Python env: `python -m venv .venv` → `.venv/Scripts/python -m pip install pytest boto3 awsiotsdk`
+- [ ] Python env: `python -m venv .venv` → `.venv/Scripts/python -m pip install -r requirements-dev.txt`
+- [ ] Full tool list for both members: CLAUDE.md → "Setup & requirements"
 
 ## 1. Manas (account owner) does
 - [ ] In IAM → user `gridguard-dev` → add inline policy from `infra/policies/gridguard-dev-deployer.json` (replace `ACCOUNT_ID` with the 12-digit account ID)

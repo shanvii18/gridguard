@@ -51,6 +51,39 @@ P1: predictive overload (heuristic label), urgent hot water (never bypass budget
 6. Least-privilege IAM/IoT policies, Cognito roles, API throttling, budget alerts.
 7. Don't call a feature done until its acceptance check passes (slide 15).
 8. Credit any third-party code/library we did not write (licence must allow use).
+9. **Every new install/requirement goes into "Setup & requirements" below** (tools table, `requirements-dev.txt`, and the change log), in the same commit that needs it.
+
+## Setup & requirements (both members: run at the start of your slot)
+> **Claude, at session start:** compare this list with the machine (`python --version`, `node --version`, `aws --version`, `sam --version`, `.venv` exists, `.env` exists). Tell the user what is missing and give the install commands **before** any other work. Check the change log for anything added since the user's last slot.
+
+### Tools
+| Tool | Version | Windows | macOS | Linux | Why |
+|---|---|---|---|---|---|
+| Git | any recent | `winget install Git.Git` | `brew install git` | `sudo apt install git` | repo |
+| Python | **3.11** (matches Lambda runtime) | `winget install Python.Python.3.11` | `brew install python@3.11` | `sudo apt install python3.11 python3.11-venv` | simulator, Lambdas, tests |
+| Node.js | 20+ (LTS) | `winget install OpenJS.NodeJS.LTS` | `brew install node` | nodesource / `nvm install --lts` | React frontend (Day 3) |
+| AWS CLI v2 | 2.x | `winget install Amazon.AWSCLI` | `brew install awscli` | [AWS installer](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) | deploy, IoT certs, DynamoDB checks |
+| AWS SAM CLI | 1.x | `winget install Amazon.SAM-CLI` | `brew install aws-sam-cli` | [SAM installer](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) | build/deploy `infra/template.yaml` |
+
+Restart the terminal after installing, then check with `aws --version` and `sam --version`.
+
+### Python environment (repo root)
+```bash
+python -m venv .venv
+# Windows:  .venv/Scripts/python -m pip install -r requirements-dev.txt
+# mac/Linux: .venv/bin/python -m pip install -r requirements-dev.txt
+.venv/Scripts/python -m pytest -q        # mac/Linux: .venv/bin/python -m pytest -q  → all tests must pass
+```
+Packages (`requirements-dev.txt`): `pytest` (tests), `boto3` (AWS SDK), `awsiotsdk` (simulator MQTT to IoT Core).
+
+### Local config (never committed)
+- `cp .env.example .env`, then fill in values locally. `.env` is gitignored.
+- AWS credentials: `aws configure --profile gridguard` (region `us-east-1`). Check: `aws sts get-caller-identity --profile gridguard`.
+- IoT certificates go in `certs/` (gitignored). Share them privately only, never in Git or chat.
+- Full first-deploy steps: [docs/aws-keys-checklist.md](docs/aws-keys-checklist.md).
+
+### Change log (newest first; record every new requirement here)
+- 2026-12-17 (Shanvi): initial list: Git, Python 3.11, Node 20+, AWS CLI v2, AWS SAM CLI; `requirements-dev.txt` (pytest, boto3, awsiotsdk); `.env` from `.env.example`; AWS profile `gridguard`.
 
 ## Data contract (slide 10, minimum fields, no extras)
 Code: [shared/gridguard_shared/contract.py](shared/gridguard_shared/contract.py)
@@ -117,5 +150,5 @@ tests/                    pytest (run: .venv/Scripts/python -m pytest -q)
 ### 2026-12-17 — Shanvi (Day 1, morning slot) → Manas
 - Done: repo foundation (`.gitignore`, `.env.example`, this file), data contract + validators, playbook physics + fault rule (`shared/`), ingest Lambda with alert lifecycle + tests (111 passing), SAM template (IoT rule, ingest Lambda, 6 DynamoDB tables, simulator IoT policy, budget alert), deployer IAM policy. Decisions D1 (fault threshold) and D2 (alerts) recorded above.
 - Blocked: AWS keys. Using Manas's IAM user `gridguard-dev` (us-east-1) for now. Manas: attach `infra/policies/gridguard-dev-deployer.json` (replace `ACCOUNT_ID`) and send keys to Shanvi privately, **never in Git or chat logs**.
-- For Manas: the simulator must publish Telemetry exactly per the contract to `gridguard/telemetry/{flat_id}`. `energy_kwh` is per-cycle. Please review `physics.py` / `fault.py`, which you own, and Decision D1. Your simulator's normal cycle energy must follow the same loss factor (`LOSS_FACTOR`, default 1.25). Report the false-positive count from the 100 runs.
+- For Manas: first do CLAUDE.md "Setup & requirements" (install tools + `.venv`). Then: the simulator must publish Telemetry exactly per the contract to `gridguard/telemetry/{flat_id}`. `energy_kwh` is per-cycle. Please review `physics.py` / `fault.py`, which you own, and Decision D1. Your simulator's normal cycle energy must follow the same loss factor (`LOSS_FACTOR`, default 1.25). Report the false-positive count from the 100 runs.
 - Next (Shanvi): follow `docs/aws-keys-checklist.md` as soon as keys arrive. Day-1 exit gate: telemetry stored + baseline graph.

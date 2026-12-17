@@ -17,7 +17,7 @@ Infrastructure as code: AWS SAM ([infra/template.yaml](infra/template.yaml)).
 
 ## Develop
 ```bash
-python -m venv .venv && .venv/Scripts/python -m pip install pytest
+python -m venv .venv && .venv/Scripts/python -m pip install -r requirements-dev.txt
 .venv/Scripts/python -m pytest -q
 ```
 Copy `.env.example` → `.env` for local config. Never commit `.env`.
