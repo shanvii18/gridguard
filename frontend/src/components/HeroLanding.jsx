@@ -158,7 +158,7 @@ export default function HeroLanding() {
       <div className="hl-eyebrow"><span className="live-dot" aria-hidden="true" /> Smart hot water for apartment buildings</div>
       <h1 className="hl-title">
         Hot water <span className="shine">on time.</span><br />
-        Power <span className="cool">never tripped.</span>
+        Power <span className="cool">within budget.</span>
       </h1>
       <p className="hl-sub">
         Fifty geysers switching on at 7 a.m. can overload a building's supply. Residents tell GridGuard <b>when</b> they need hot

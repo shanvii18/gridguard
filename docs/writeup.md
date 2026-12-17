@@ -9,7 +9,7 @@
 ## The problem
 In an Indian apartment building, most storage geysers switch on in the same 30 minutes before office and
 college. A 50-flat building with a 30 kW base load and 30 geysers of 2 kW each reaches about **90 kW**, but
-its 100 kVA supply safely gives about **72 kW**. The result is tripped breakers, a stressed transformer and an
+its 100 kVA supply safely gives about **72 kW**. The risk is tripped breakers, a stressed transformer and an
 expensive sanctioned-load upgrade. Residents don't care *when* their geyser runs; they care that the water is
 hot *when they need it*.
 
