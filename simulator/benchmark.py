@@ -19,6 +19,7 @@ import json
 import statistics as st
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,12 +37,14 @@ def run(mornings: int, out_dir: Path) -> dict:
     fleet = model.load_fleet()
     out_dir.mkdir(parents=True, exist_ok=True)
     rows, debt = [], {}
+    gg_late: Counter = Counter()     # GridGuard: flat → mornings late (feature 4 evidence: do delays rotate?)
     t0 = time.time()
     for seed in range(mornings):
         sc = model.make_scenario(seed, fleet)
         for mode in MODES:
             r = model.simulate(sc, fleet, mode, delay_debt=debt if mode == "gridguard" else None)
             if mode == "gridguard":   # rotate unavoidable delays: late flats get priority next morning
+                gg_late.update(r.late_flats.keys())
                 debt = {f: v * DEBT_DECAY for f, v in debt.items() if v * DEBT_DECAY >= 0.5}
                 for f, late in r.late_flats.items():
                     debt[f] = debt.get(f, 0) + max(late, 0)
@@ -93,6 +96,16 @@ def run(mornings: int, out_dir: Path) -> dict:
                      "max": round(max(x for k, x in latencies if k == tank), 1)}
         for tank in sorted({k for k, _ in latencies})}
     summary["healthy_samples_false_alarms"] = sum(m["false_alarms"] for m in summary["modes"].values())
+    # Fairness (feature 4): opted-out flats run on their own thermostat in every mode, so their lateness is not
+    # GridGuard's to fix; for managed flats, count how many different flats waited and the most any one waited.
+    opted_out = {d.flat_id for d in fleet if d.mode == "opt_out"}
+    managed_late = {f: n for f, n in gg_late.items() if f not in opted_out}
+    summary["gridguard_fairness"] = {
+        "late_flat_mornings_opt_out": sum(n for f, n in gg_late.items() if f in opted_out),
+        "late_flat_mornings_managed": sum(managed_late.values()),
+        "managed_flats_ever_late": len(managed_late),
+        "max_mornings_late_one_managed_flat": max(managed_late.values(), default=0),
+    }
     (out_dir / "summary.md").write_text(render(summary), encoding="utf-8")
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     return summary
@@ -114,6 +127,12 @@ def render(s: dict) -> str:
               f"and mornings (checked every 1-min sample while heating).",
               "Stuck-thermostat detection after a healthy cycle would have ended: " + ", ".join(
                   f"{k} avg {v['avg']} min (max {v['max']})" for k, v in s["fault_detection_latency_min"].items()) + "."]
+    fair = s.get("gridguard_fairness")
+    if fair:
+        lines += ["", f"Who was late under GridGuard: {fair['late_flat_mornings_opt_out']} flat-mornings on opted-out "
+                      f"flats (own thermostat, not scheduled); {fair['late_flat_mornings_managed']} on managed flats, "
+                      f"spread over {fair['managed_flats_ever_late']} flats, at most "
+                      f"{fair['max_mornings_late_one_managed_flat']} morning(s) for any one flat."]
     return "\n".join(lines) + "\n"
 
 

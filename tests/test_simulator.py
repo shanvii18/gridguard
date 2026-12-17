@@ -31,6 +31,11 @@ def test_three_mornings_gridguard_stays_under_ceiling(tmp_path):
     assert g["on_time_pct_avg"] >= 95
     assert s["healthy_samples_false_alarms"] == 0
     assert (tmp_path / "metrics.json").exists() and (tmp_path / "summary.md").exists()
+    fair = s["gridguard_fairness"]
+    assert set(fair) == {"late_flat_mornings_opt_out", "late_flat_mornings_managed",
+                         "managed_flats_ever_late", "max_mornings_late_one_managed_flat"}
+    assert fair["max_mornings_late_one_managed_flat"] <= fair["late_flat_mornings_managed"]
+    assert "Who was late under GridGuard" in (tmp_path / "summary.md").read_text(encoding="utf-8")
 
 
 def test_stuck_thermostat_detected_within_minutes():
