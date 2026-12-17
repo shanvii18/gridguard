@@ -136,11 +136,38 @@ def handler(event: dict[str, Any] | None = None, context: Any = None) -> dict[st
             skipped.append(flat_id)
         else:
             published[flat_id] = version
+    reissued = _reissue_after_mode_switch(inp, by_flat, result, published, issued_at, expires_at, now)
     resent = _resend_current(inp, by_flat, published, issued_at, now) if event.get("resend") else []
-    log.info("replan reason=%s published=%d skipped=%d errors=%d resent=%d",
-             reason, len(published), len(skipped), len(errors), len(resent))
+    log.info("replan reason=%s published=%d skipped=%d errors=%d resent=%d reissued=%d",
+             reason, len(published), len(skipped), len(errors), len(resent), len(reissued))
     return {"status": "ok", "reason": reason, "published": published, "skipped": skipped, "errors": errors,
-            "resent": resent}
+            "resent": resent, "reissued": reissued}
+
+
+def _reissue_after_mode_switch(inp: scheduler.SchedulerInput, by_flat: dict[str, Device], result: dict,
+                               published: dict[str, int], issued_at: str, expires_at: int, now: datetime) -> list[str]:
+    """D6: POST /my-device sends the device a NEWER version with no segments. If the core then keeps the same plan
+    (nothing changed for it), the device would sit on that empty command and never heat, and the old version can't
+    be resent (the device rejects it as stale). So re-issue the still-valid current plan under a new version.
+    Seen live on Dec 18: F07 opt-out → opt-in left plan_version 5 on the device and plan v3 in the table."""
+    out = []
+    for flat_id, plans in sorted(inp.current_plans.items()):
+        device = by_flat.get(flat_id)
+        if flat_id in result or not plans or device is None or device.mode == "opt_out" \
+                or device.plan_version <= plans[0].version:
+            continue
+        segs = [scheduler.Segment(p.start, p.end, p.status) for p in plans if p.status != "cancelled"]
+        if not segs or parse_utc(max(s.end for s in segs), "end") <= now:
+            continue
+        try:
+            version = _apply(flat_id, segs, device, issued_at, expires_at)
+        except ContractError as exc:
+            log.error("reissue %s: %s", flat_id, exc)
+            continue
+        if version is not None:
+            published[flat_id] = version
+            out.append(flat_id)
+    return out
 
 
 def _resend_current(inp: scheduler.SchedulerInput, by_flat: dict[str, Device], published: dict[str, int],

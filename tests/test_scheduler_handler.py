@@ -97,6 +97,38 @@ def test_resend_publishes_current_plans_again_without_new_versions(env, monkeypa
     assert t["devices"].items[("F02", None)]["plan_version"] == 4                                        # no version bump
 
 
+def _plan_row(t, flat, version, start, end, status="scheduled"):
+    t["plans"].put_item(Item={"flat_id": flat, "plan_key": f"{version:08d}#{start}", "start": start, "end": end,
+                              "version": Decimal(version), "valid_until": end, "status": status})
+
+
+def test_opt_in_gets_its_plan_back_under_a_new_version(env, monkeypatch):
+    """Live bug Dec 18: opt-out → opt-in bumped the device to v5 (empty cmd) while plan v3 stayed unchanged,
+    so the core published nothing and the geyser never heated."""
+    t, iot, _ = env
+    t["devices"].items[("F01", None)]["plan_version"] = Decimal(5)
+    _plan_row(t, "F01", 3, "2026-12-18T01:00:00Z", "2026-12-18T01:30:00Z")
+    monkeypatch.setattr(sh, "CORE", lambda inp: {})                     # core: plan still fits, nothing changed
+    out = sh.handler({"reason": "new_request", "now": NOW})
+    cmd = next(p for p in iot.published if p["topic"] == "gridguard/cmd/F01")["payload"]
+    assert out["reissued"] == ["F01"] and out["published"] == {"F01": 6}
+    assert cmd["version"] == 6 and cmd["mode"] == "managed" and \
+        [(s["start"], s["end"]) for s in cmd["segments"]] == [("2026-12-18T01:00:00Z", "2026-12-18T01:30:00Z")]
+    assert t["devices"].items[("F01", None)]["plan_version"] == 6 and ("F01", "00000006#2026-12-18T01:00:00Z") in t["plans"].items
+
+
+def test_no_reissue_when_versions_match_or_plan_is_over_or_opted_out(env, monkeypatch):
+    t, iot, _ = env
+    _plan_row(t, "F02", 3, "2026-12-18T01:00:00Z", "2026-12-18T01:30:00Z")          # device also at v3: in sync
+    t["devices"].items[("F01", None)]["plan_version"] = Decimal(5)
+    _plan_row(t, "F01", 3, "2026-12-18T00:20:00Z", "2026-12-18T00:50:00Z")          # plan already over
+    t["devices"].items[("F03", None)]["plan_version"] = Decimal(5)
+    _plan_row(t, "F03", 3, "2026-12-18T01:00:00Z", "2026-12-18T01:30:00Z")          # opted out stays without plan
+    monkeypatch.setattr(sh, "CORE", lambda inp: {})
+    out = sh.handler({"reason": "tick", "now": NOW})
+    assert out["reissued"] == [] and not iot.published
+
+
 def test_no_resend_without_flag(env, monkeypatch):
     t, iot, seen = env
     sh.handler({"reason": "new_request", "now": NOW})
