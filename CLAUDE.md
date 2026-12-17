@@ -254,6 +254,17 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
+### 2026-12-17 night IST — Manas (Day 1, night) → Shanvi
+- **Done (local only, nothing deployed, nothing run on AWS except `aws sts get-caller-identity`):**
+  - Setup on Manas's machine: Python 3.11 `.venv`, SAM CLI 1.175.0, frontend `npm ci`, `.env` (IoT lines with `gridguard-sim-02` + public `VITE_*`). CLI logged in via `aws login` as IAM user `manas` in the shared account. 223 pytest pass.
+  - Re-ran `simulator/benchmark.py` (100 mornings): numbers match the Benchmark result above exactly.
+  - Review of `scheduler.py`, `model.py`, `benchmark.py`, `run_live.py`: no bugs found, no rewrite.
+  - **Finding:** all 44 late flat-mornings under GridGuard are the opted-out flats **F13/F37** (own thermostat, same in every mode). **Managed flats were on time on all 100 mornings.** Writeup: say "99.1 % overall, 100 % of managed flats".
+  - **Feature 4 evidence:** the normal benchmark has no unavoidable delays, so rotation never shows. Stress test (scratch script only, base morning bump 9 → 20 kW): 7 late flat-mornings on 7 different managed flats, none late twice → delays rotate. `delay_debt` made no difference (same result with/without); the daily rotating tiebreak does the spreading.
+  - Commit `1f77cbd` on branch **`manas-review-scheduler`** (not pushed): benchmark summary now reports "Who was late under GridGuard" (opted-out vs managed, spread). Test added in `tests/test_simulator.py`.
+- **Review notes (not changed):** `run_live.py` auto-reconnect after `--offline-max` doesn't ask the cloud to replan (only the admin button does; the 5-min tick catches up). Live geysers stop at 55 °C even for 60 °C requests (cmd carries no temperature; documented). At night tanks heat once after simulator start, then stay hot until 10:00 IST.
+- **Not done / waiting for Shanvi:** review + merge of `manas-review-scheduler`; `sam deploy` of the resend fix; 10-min live test (needs `certs/` + your OK, only one simulator at a time); `upload_metrics.py` (6, 8, 12). Tracker unchanged.
+
 ### 2026-12-17 21:00 IST — Shanvi (Day 1, night) → Manas  ← READ THIS FIRST
 **Where we are (everything is on GitHub `main`; run `git pull` now).**
 - **Live on AWS (us-east-1, stack `gridguard-dev`, UPDATE_COMPLETE):** 6 DynamoDB tables, Lambdas ingest / scheduler / api / onboarding, IoT thing+policy+2 rules, Cognito (admin + resident groups, self sign-up, password 6+ chars with upper/lower/number/special), HTTP API, EventBridge 5-min tick. Website live at **https://gridguard.amplify.app** (Amplify, auto-deploys on every push to `main`; real AWS data, no DEMO banner).
