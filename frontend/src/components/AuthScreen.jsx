@@ -6,7 +6,7 @@ import {
 import { MOCK } from '../config'
 import { DoorIn, Key, Mail, Shield } from './icons'
 import PasswordField from './PasswordField'
-import Tower from './Tower'
+import HeroLanding from './HeroLanding'
 
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
 
@@ -134,14 +134,9 @@ export default function AuthScreen({ onSignedIn }) {
 
   return (
     <div className="auth">
-      <section className="auth-art" aria-hidden="false">
-        <div className="eyebrow">Society power, coordinated</div>
-        <h1 style={{ marginTop: 14 }}>Hot water <em>on time.</em><br />A building that stays<br />within its power budget.</h1>
-        <p>Tell GridGuard when you need hot water. It decides when each geyser switches on, so 50 flats never trip the building's supply.</p>
-        <div className="art-tower"><Tower ambient compact budgetKw={68} ceilingKw={72} /></div>
-      </section>
+      <HeroLanding />
 
-      <section className="auth-card" aria-live="polite">
+      <section className="auth-card" id="auth-card" aria-live="polite">
         {step === 'choose' && (
           <>
             <div className="eyebrow">Welcome</div>
