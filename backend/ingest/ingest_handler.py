@@ -116,11 +116,18 @@ def process_flat(message: dict[str, Any]) -> dict[str, Any]:
     if topic_flat is not None and topic_flat != t.flat_id:
         raise ContractError(f"topic flat_id {topic_flat!r} != payload flat_id {t.flat_id!r}")
 
-    aws.table("telemetry").put_item(Item=aws.to_ddb({**t.to_dict(), "expires_at": _expires(t.timestamp, TTL_DAYS)}))
-    result: dict[str, Any] = {"flat_id": t.flat_id, "stored": True, "alert": None}
-
     device = _cached("device", t.flat_id,
                      lambda: aws.table("devices").get_item(Key={"flat_id": t.flat_id}).get("Item"))
+    # D3: a geyser outside the plan (opted out, or a manual override) that starts drawing power is an
+    # uncontrolled load rise → replan at once so scheduled geysers make room (pause eligible heating).
+    uncontrolled = t.state == "override" or (device or {}).get("mode") == "opt_out"
+    if uncontrolled and t.kw > 0:
+        prev = aws.latest_item("telemetry", "flat_id", t.flat_id)
+        if not prev or float(prev.get("kw", 0)) == 0:
+            aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "building_load_change", "flat_id": t.flat_id})
+
+    aws.table("telemetry").put_item(Item=aws.to_ddb({**t.to_dict(), "expires_at": _expires(t.timestamp, TTL_DAYS)}))
+    result: dict[str, Any] = {"flat_id": t.flat_id, "stored": True, "alert": None}
     if not device:
         log.warning("telemetry for unregistered device %s; fault check skipped", t.flat_id)
         return result

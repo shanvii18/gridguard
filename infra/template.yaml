@@ -26,8 +26,8 @@ Parameters:
     Description: Bedrock model or inference-profile ID for the admin report. Empty = deterministic template only.
   TariffInrPerKwh:
     Type: String
-    Default: ""
-    Description: Optional tariff for labelled cost estimates (playbook - explicit scenario factor). Empty = no cost figures.
+    Default: "8"
+    Description: Scenario tariff (INR/kWh) for labelled modelled-cost figures (playbook #08). An assumption, not a bill. Empty = no cost figures.
   FrontendOrigin:
     Type: String
     Default: "*"
@@ -309,16 +309,33 @@ Resources:
     Type: AWS::Cognito::UserPool
     Properties:
       UserPoolName: !Sub gridguard-${Stage}-users
-      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }   # admin onboards residents; no self sign-up
+      # Decision D5: residents sign up themselves (email + password + requested flat), verify their email,
+      # then an admin approves and assigns custom:flat_id. Unapproved users have no group → no data access.
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: false }
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      UsernameConfiguration: { CaseSensitive: false }
       Policies:
         PasswordPolicy: { MinimumLength: 10, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: false }
       Schema:
-        - Name: flat_id
+        - Name: name
+          AttributeDataType: String
+          Mutable: true
+          Required: true
+        - Name: flat_id                  # set by an admin only (client cannot write it)
           AttributeDataType: String
           Mutable: true
           StringAttributeConstraints: { MinLength: "3", MaxLength: "3" }
+        - Name: requested_flat           # what the resident typed at sign-up; admin confirms it
+          AttributeDataType: String
+          Mutable: true
+          StringAttributeConstraints: { MinLength: "1", MaxLength: "8" }
       AccountRecoverySetting:
-        RecoveryMechanisms: [{ Name: admin_only, Priority: 1 }]
+        RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }]
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
+        EmailSubject: Your GridGuard verification code
+        EmailMessage: "Your GridGuard verification code is {####}. After you verify, the building admin confirms your flat."
 
   UserPoolClient:
     Type: AWS::Cognito::UserPoolClient
@@ -328,8 +345,8 @@ Resources:
       GenerateSecret: false
       ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       PreventUserExistenceErrors: ENABLED
-      ReadAttributes: [name, custom:flat_id]
-      WriteAttributes: [name]          # residents can NOT change their own flat_id
+      ReadAttributes: [name, email, email_verified, custom:flat_id, custom:requested_flat]
+      WriteAttributes: [name, email, custom:requested_flat]   # residents can NOT write custom:flat_id
 
   AdminGroup:
     Type: AWS::Cognito::UserPoolGroup
@@ -381,15 +398,19 @@ Resources:
           LOSS_FACTOR: "1.25"
           DEFAULT_INLET_C: "12"
           DEFAULT_TARGET_C: "55"
+          USER_POOL_ID: !Ref UserPool
       Events:
         PostRequests: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /requests, Method: POST } }
         GetMyPlan:    { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /my-plan, Method: GET } }
         GetMetrics:   { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /metrics, Method: GET } }
         PostDemo:     { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /demo, Method: POST } }
+        PostMyDevice: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /my-device, Method: POST } }
+        GetResidents: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /residents, Method: GET } }
+        PostResidents: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /residents, Method: POST } }
       Policies:
         - Statement:
             - Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:Scan]
+              Action: [dynamodb:GetItem, dynamodb:Scan, dynamodb:UpdateItem]
               Resource: !GetAtt DevicesTable.Arn
             - Effect: Allow
               Action: [dynamodb:Query, dynamodb:PutItem]
@@ -408,10 +429,17 @@ Resources:
               Resource: !GetAtt SchedulerFunction.Arn
             - Effect: Allow
               Action: [iot:Publish]
-              Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/demo
+              Resource:
+                - !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/demo
+                - !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/cmd/*
             - Effect: Allow
               Action: [iot:DescribeEndpoint]
               Resource: "*"
+            - Effect: Allow      # D5 resident onboarding (admin-only routes); passwords are never readable
+              Action: [cognito-idp:ListUsers, cognito-idp:ListUsersInGroup, cognito-idp:AdminGetUser,
+                       cognito-idp:AdminListGroupsForUser, cognito-idp:AdminUpdateUserAttributes,
+                       cognito-idp:AdminAddUserToGroup, cognito-idp:AdminDeleteUser, cognito-idp:AdminResetUserPassword]
+              Resource: !GetAtt UserPool.Arn
             - Effect: Allow      # Converse API uses bedrock:InvokeModel
               Action: [bedrock:InvokeModel]
               Resource:

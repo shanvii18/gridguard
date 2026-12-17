@@ -22,11 +22,12 @@ _clients: dict[str, Any] = {}
 
 
 def use_fakes(tables: dict[str, Any] | None = None, lambda_client: Any = None, iot_client: Any = None,
-              bedrock_client: Any = None) -> None:
+              bedrock_client: Any = None, cognito_client: Any = None) -> None:
     _tables.clear()
     _clients.clear()
     _tables.update(tables or {})
-    for k, v in (("lambda", lambda_client), ("iot-data", iot_client), ("bedrock-runtime", bedrock_client)):
+    for k, v in (("lambda", lambda_client), ("iot-data", iot_client), ("bedrock-runtime", bedrock_client),
+                 ("cognito-idp", cognito_client)):
         if v is not None:
             _clients[k] = v
 

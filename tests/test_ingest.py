@@ -105,3 +105,17 @@ def test_building_out_of_order_ignored_and_invalid_rejected(tables):
     ingest.handler(building(5, pump_kw=5.0))          # older message → stored but no replan
     assert len(tables["lambda"].invocations) == 1
     assert ingest.handler(building(15, base_kw=-1))["rejected"] == 1
+
+
+def test_uncontrolled_geyser_start_triggers_replan_once(tables):
+    ingest.handler(msg(0, kw=0.0, state="idle", energy_kwh=0.0))
+    ingest.handler(msg(1, state="override", energy_kwh=0.03))
+    ingest.handler(msg(2, state="override", energy_kwh=0.07))
+    calls = [c for c in tables["lambda"].invocations if c["payload"]["reason"] == "building_load_change"]
+    assert len(calls) == 1 and calls[0]["payload"]["flat_id"] == "F01"
+
+
+def test_managed_heating_does_not_trigger_replan(tables):
+    ingest.handler(msg(0, kw=0.0, state="idle", energy_kwh=0.0))
+    ingest.handler(msg(1))
+    assert tables["lambda"].invocations == []

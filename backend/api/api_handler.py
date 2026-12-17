@@ -1,12 +1,14 @@
 """API Lambda — playbook slide 09 VIEW row + slide 10 API/auth:
 React + Amplify → API Gateway (HTTP API, Cognito JWT, throttled) → API Lambda → Amazon Bedrock
 
-Routes (exactly the playbook's four):
+Routes (the playbook's four):
   POST /requests   resident: own flat only · admin: any flat_id     → stores Request, triggers replan
   GET  /my-plan    resident: own flat · admin: ?flat_id=F07         → plan, ETA, live status, heating estimate
   GET  /metrics    everyone: limits, building headroom, benchmark summary (aggregate only)
                    admin adds: open alerts, 50-flat digital twin, 2-h load trace; ?report=1 → Bedrock report
   POST /demo       admin only: {"action": ..., "flat_id"?}          → gridguard/demo (simulator) or replan
+Onboarding (Decision D5, see residents.py): GET/POST /residents, admin only.
+Opt-in (Decision D6): POST /my-device {mode} → device mode + command to the geyser + replan.
 
 Auth: Cognito ID token. Groups claim `cognito:groups` ∈ {admin, resident}; residents carry
 `custom:flat_id` (set by the admin, not editable by the user). Role-based privacy (playbook #12):
@@ -25,9 +27,10 @@ from typing import Any
 
 import metrics_view as mv
 import report
+import residents
 from gridguard_shared import aws
-from gridguard_shared.contract import (BUILDING_ID, DEMO_ACTIONS, DEMO_ACTIONS_NEED_FLAT, FLAT_ID_RE,
-                                       BuildingLoad, ContractError, Device, Request, parse_utc)
+from gridguard_shared.contract import (BUILDING_ID, DEMO_ACTIONS, DEMO_ACTIONS_NEED_FLAT, DEVICE_MODES, FLAT_ID_RE,
+                                       BuildingLoad, ContractError, Device, Request, parse_utc, plan_command)
 from gridguard_shared.physics import heating_time_s, ideal_energy_kwh, DEFAULT_LOSS_FACTOR
 from gridguard_shared.scheduler import CEILING_KW, MAX_SEGMENTS, PLANNING_BUDGET_KW, to_iso
 
@@ -189,7 +192,8 @@ def get_metrics(event, who):
     now = mv.utc_now()
     summary = mv.summarize_benchmark(aws.from_ddb(aws.scan_all("metrics")))
     out: dict[str, Any] = {"generated_at": to_iso(now),
-                           "limits": {"planning_budget_kw": PLANNING_BUDGET_KW, "ceiling_kw": CEILING_KW},
+                           "limits": {"planning_budget_kw": PLANNING_BUDGET_KW, "ceiling_kw": CEILING_KW,
+                                      "tariff_inr_per_kwh": TARIFF},
                            "building": _building_now(), "benchmark": summary}
     if who["role"] != "admin":
         return _resp(200, out)
@@ -236,11 +240,62 @@ def post_demo(event, who):
         if action in DEMO_ACTIONS_NEED_FLAT:
             msg["flat_id"] = flat_id
         aws.publish("gridguard/demo", msg)
+        if action == "cloud_reconnect":   # slide 09: on reconnect reconcile and replan
+            aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "demo"})
     return _resp(202, {"accepted": action})
 
 
+def post_my_device(event, who):
+    """Decision D6, playbook #09 opt-in: {mode: managed|opt_out, flat_id?}. Residents: own flat only."""
+    body = _body(event)
+    flat_id = _target_flat(who, body.get("flat_id"))
+    mode = body.get("mode")
+    if mode not in DEVICE_MODES:
+        raise HttpError(400, f"mode must be one of {sorted(DEVICE_MODES)}")
+    device = _device(flat_id)
+    if device.mode == mode:
+        return _resp(200, {"flat_id": flat_id, "mode": mode, "changed": False})
+    version = device.plan_version + 1
+    try:
+        aws.table("devices").update_item(
+            Key={"flat_id": flat_id}, UpdateExpression="SET #m = :mode, plan_version = :new",
+            ConditionExpression="plan_version = :old", ExpressionAttributeNames={"#m": "mode"},
+            ExpressionAttributeValues={":mode": mode, ":new": version, ":old": device.plan_version})
+    except Exception as exc:  # noqa: BLE001
+        if aws.is_conditional_failure(exc):
+            raise HttpError(409, "plan changed at the same moment; try again") from exc
+        raise
+    now = to_iso(mv.utc_now())
+    # Tell the device at once (new version, no segments). Opted in → the scheduler sends a real plan next.
+    aws.publish(f"gridguard/cmd/{flat_id}", plan_command(flat_id, version, now, [], now, mode))
+    aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "new_request", "flat_id": flat_id})
+    log.info("GRIDGUARD_MODE %s %s v%d", flat_id, mode, version)
+    return _resp(200, {"flat_id": flat_id, "mode": mode, "changed": True, "plan_version": version})
+
+
+def get_residents(event, who):
+    _require_admin(who)
+    return _resp(200, residents.list_residents())
+
+
+def post_residents(event, who):
+    _require_admin(who)
+    try:
+        status, body = residents.act(_body(event))
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 — Cognito errors (unknown user etc.)
+        name = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
+        if name == "UserNotFoundException":
+            raise HttpError(404, "no such user") from exc
+        raise
+    log.info("GRIDGUARD_RESIDENT %s", json.dumps(body))
+    return _resp(status, body)
+
+
 ROUTES = {"POST /requests": post_requests, "GET /my-plan": get_my_plan,
-          "GET /metrics": get_metrics, "POST /demo": post_demo}
+          "GET /metrics": get_metrics, "POST /demo": post_demo,
+          "POST /my-device": post_my_device, "GET /residents": get_residents, "POST /residents": post_residents}
 
 
 def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:

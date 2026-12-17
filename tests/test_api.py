@@ -226,3 +226,24 @@ def test_report_validator_unit_aware(bullet, ok):
                                68.0, 72.0, None)
     good = [bullet, "No suspected stuck-thermostat faults are open.", "Planning budget is 68 kW."]
     assert report.validate_bullets(good, facts)[0] is ok
+
+
+# ---- D6 opt-in / opt-out ----
+def test_opt_out_then_back_in(env):
+    t, lam, iot = env
+    s, b = call("POST /my-device", "f01", body={"mode": "opt_out"})
+    assert s == 200 and b["changed"] and b["plan_version"] == 1
+    assert t["devices"].items[("F01", None)]["mode"] == "opt_out"
+    topic, msg = iot.published[-1]["topic"], iot.published[-1]["payload"]
+    assert topic == "gridguard/cmd/F01" and msg["mode"] == "opt_out" and msg["segments"] == [] and msg["version"] == 1
+    assert call("POST /requests", "f01", body=REQ)[0] == 409          # opted out → no scheduling
+    s, b = call("POST /my-device", "f01", body={"mode": "managed"})
+    assert s == 200 and b["plan_version"] == 2 and lam.invocations
+
+
+def test_opt_in_privacy_and_validation(env):
+    assert call("POST /my-device", "f01", body={"mode": "opt_out", "flat_id": "F02"})[0] == 403
+    assert call("POST /my-device", "f01", body={"mode": "off"})[0] == 400
+    assert call("POST /my-device", "admin", body={"mode": "opt_out"})[0] == 400       # admin must name a flat
+    s, b = call("POST /my-device", "admin", body={"mode": "managed", "flat_id": "F01"})
+    assert s == 200 and b["changed"] is False

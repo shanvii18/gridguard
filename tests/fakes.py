@@ -114,3 +114,50 @@ def all_tables(devices=()):
         "metrics": FakeTable(pk="scenario_id", sk="mode"),
         "alerts": FakeTable(sk="alert_key"),
     }
+
+
+class FakeCognito:
+    """Minimal cognito-idp admin API: users {username: {"attrs": {...}, "groups": set()}}."""
+
+    class UserNotFound(Exception):
+        response = {"Error": {"Code": "UserNotFoundException"}}
+
+    def __init__(self, users=None):
+        self.users = users or {}
+        self.reset = []
+
+    def _u(self, Username):
+        if Username not in self.users:
+            raise self.UserNotFound(Username)
+        return self.users[Username]
+
+    def _out(self, name, u):
+        return {"Username": name, "UserStatus": u.get("status", "CONFIRMED"), "Enabled": True,
+                "UserCreateDate": u.get("created", "2026-12-17T10:00:00Z"),
+                "Attributes": [{"Name": k, "Value": v} for k, v in u["attrs"].items()]}
+
+    def list_users(self, UserPoolId, Limit, PaginationToken=None):
+        return {"Users": [self._out(n, u) for n, u in self.users.items()]}
+
+    def list_users_in_group(self, UserPoolId, GroupName, Limit, NextToken=None):
+        return {"Users": [self._out(n, u) for n, u in self.users.items() if GroupName in u["groups"]]}
+
+    def admin_get_user(self, UserPoolId, Username):
+        return self._out(Username, self._u(Username))
+
+    def admin_list_groups_for_user(self, UserPoolId, Username):
+        return {"Groups": [{"GroupName": g} for g in self._u(Username)["groups"]]}
+
+    def admin_update_user_attributes(self, UserPoolId, Username, UserAttributes):
+        self._u(Username)["attrs"].update({a["Name"]: a["Value"] for a in UserAttributes})
+
+    def admin_add_user_to_group(self, UserPoolId, Username, GroupName):
+        self._u(Username)["groups"].add(GroupName)
+
+    def admin_delete_user(self, UserPoolId, Username):
+        self._u(Username)
+        del self.users[Username]
+
+    def admin_reset_user_password(self, UserPoolId, Username):
+        self._u(Username)
+        self.reset.append(Username)

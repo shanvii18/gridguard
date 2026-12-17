@@ -252,8 +252,12 @@ class BuildingLoad(_Base):
 # Scheduler → device, topic gridguard/cmd/{flat_id}: a versioned schedule the device caches for
 # offline operation (playbook slide 09). Devices reject a command whose version is lower than the
 # one they hold (stale-command rejection).
-def plan_command(flat_id: str, version: int, valid_until: str, plans: list["Plan"], issued_at: str) -> dict:
+def plan_command(flat_id: str, version: int, valid_until: str, plans: list["Plan"], issued_at: str,
+                 mode: str = "managed") -> dict:
+    """gridguard/cmd/{flat_id}. `mode` (Decision D6): "opt_out" tells the device to run on its own
+    thermostat/timer and ignore segments; "managed" = heat only inside non-cancelled segments."""
     return {"flat_id": flat_id, "version": version, "valid_until": valid_until, "issued_at": issued_at,
+            "mode": _enum(mode, "mode", DEVICE_MODES),
             "segments": [{"start": p.start, "end": p.end, "status": p.status} for p in plans]}
 
 

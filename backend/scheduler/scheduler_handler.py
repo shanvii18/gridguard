@@ -96,7 +96,7 @@ def _apply(flat_id: str, segments: list[scheduler.Segment], device: Device, issu
     for p in plans:
         aws.table("plans").put_item(Item=aws.to_ddb({**p.to_dict(), "plan_key": p.sort_key,
                                                      "expires_at": expires_at}))
-    aws.publish(f"gridguard/cmd/{flat_id}", plan_command(flat_id, version, valid_until, plans, issued_at))
+    aws.publish(f"gridguard/cmd/{flat_id}", plan_command(flat_id, version, valid_until, plans, issued_at, device.mode))
     return version
 
 
