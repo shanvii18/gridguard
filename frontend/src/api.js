@@ -27,5 +27,8 @@ export const api = {
   myPlan: (flatId) => call('GET', `/my-plan${flatId ? `?flat_id=${flatId}` : ''}`),
   metrics: (withReport = false) => call('GET', `/metrics${withReport ? '?report=1' : ''}`),
   createRequest: (req) => call('POST', '/requests', req),
+  setMode: (mode, flatId) => call('POST', '/my-device', flatId ? { mode, flat_id: flatId } : { mode }),
   demo: (action, flatId) => call('POST', '/demo', flatId ? { action, flat_id: flatId } : { action }),
+  residents: () => call('GET', '/residents'),
+  residentAction: (username, action, flatId) => call('POST', '/residents', flatId ? { username, action, flat_id: flatId } : { username, action }),
 }

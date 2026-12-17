@@ -93,6 +93,7 @@ Packages (`requirements-dev.txt`): `pytest` (tests), `boto3` (AWS SDK), `awsiots
 - Full first-deploy steps: [docs/aws-keys-checklist.md](docs/aws-keys-checklist.md).
 
 ### Change log (newest first; record every new requirement here)
+- 2026-12-17 (Shanvi): no new installs. Frontend loads fonts (Instrument Serif, Geist, Geist Mono) from Google Fonts at runtime (OFL licence, credited in `frontend/README.md`). Benchmark: `.venv/Scripts/python simulator/benchmark.py` (≈15 s, writes gitignored `results/`).
 - 2026-12-17 (Shanvi): frontend Node deps (`cd frontend && npm ci`): react 19, recharts 3, aws-amplify 6, vite 8. New env var `VITE_USE_MOCK` in `.env.example`.
 - 2026-12-17 (Shanvi): AWS CLI 2.44.2 + SAM CLI 1.175.0 installed and verified on Shanvi's machine; `sam validate --lint` and `sam build` pass.
 - 2026-12-17 (Shanvi): initial list: Git, Python 3.11, Node 20+, AWS CLI v2, AWS SAM CLI; `requirements-dev.txt` (pytest, boto3, awsiotsdk); `.env` from `.env.example`; AWS profile `gridguard`.

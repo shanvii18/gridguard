@@ -67,20 +67,20 @@ aws iot describe-endpoint --endpoint-type iot:Data-ATS --profile gridguard   # �
 - [ ] When Manas's simulator has `simulator/devices.json` (50 devices):
   `.venv/Scripts/python scripts/seed_devices.py simulator/devices.json --profile gridguard`
 
-## 7. Login users (Cognito, no self sign-up)
+## 7. Login users (Cognito, email sign-in, Decision D5)
+Residents create their own accounts in the app ("I'm new here") and confirm their email. The admin then approves them in
+the admin dashboard → **Residents**. Only the **first admin** is created by CLI:
 ```bash
 POOL=<UserPoolId>
-# admin
-aws cognito-idp admin-create-user --user-pool-id $POOL --username admin --message-action SUPPRESS --profile gridguard
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username admin --password '<Strong-Pass-123>' --permanent --profile gridguard
-aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username admin --group-name admin --profile gridguard
-# a resident (repeat for 2-3 demo flats)
-aws cognito-idp admin-create-user --user-pool-id $POOL --username resident07 --message-action SUPPRESS \
-  --user-attributes Name=custom:flat_id,Value=F07 --profile gridguard
-aws cognito-idp admin-set-user-password --user-pool-id $POOL --username resident07 --password '<Strong-Pass-123>' --permanent --profile gridguard
-aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username resident07 --group-name resident --profile gridguard
+ADMIN=<admin email you can read>
+aws cognito-idp admin-create-user --user-pool-id $POOL --username $ADMIN --message-action SUPPRESS \
+  --user-attributes Name=email,Value=$ADMIN Name=email_verified,Value=true Name=name,Value="Building admin" --profile gridguard
+aws cognito-idp admin-set-user-password --user-pool-id $POOL --username $ADMIN --password '<Strong-Pass-123>' --permanent --profile gridguard
+aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username $ADMIN --group-name admin --profile gridguard
 ```
-- [ ] Passwords: 10+ characters with upper, lower and a number. Keep them out of Git and chat.
+- [ ] Passwords: 10+ characters with upper, lower and a number. Keep them out of Git and chat. Nobody can read a password back from Cognito (only reset it).
+- [ ] Test the resident path: open the app → "I'm new here" → sign up with a second email you can read → enter the code → "Almost there" screen → as admin, approve with a flat → resident clicks **Check again** → resident dashboard.
+- [ ] Cognito's built-in email sender allows about 50 emails a day. That is fine for the demo; don't load-test sign-ups.
 
 ## 8. Amazon Bedrock report
 - [ ] Manas: Bedrock console (us-east-1) → **Model access** → enable one text model

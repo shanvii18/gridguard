@@ -4,9 +4,9 @@ import { fmtTime } from '../time'
 
 // Stack order bottom→top: uncontrollable base, pump, then the load GridGuard schedules.
 const SERIES = [
-  { key: 'base_kw', label: 'Base load', color: 'var(--series-1)' },
-  { key: 'pump_kw', label: 'Water pump', color: 'var(--series-2)' },
-  { key: 'geysers_kw', label: 'Geysers (scheduled)', color: 'var(--series-3)' },
+  { key: 'base_kw', label: 'Base load', color: '#7b8cde' },
+  { key: 'pump_kw', label: 'Water pump', color: '#26b0a3' },
+  { key: 'geysers_kw', label: 'Geysers (scheduled)', color: '#e07a1f' },
 ]
 
 function Tip({ active, payload, label }) {
@@ -26,50 +26,60 @@ function Tip({ active, payload, label }) {
 export default function LoadChart({ trace, budgetKw, ceilingKw }) {
   const [table, setTable] = useState(false)
   const data = (trace || []).filter((r) => r.total_kw !== null)
+  const peak = data.length ? Math.max(...data.map((d) => d.total_kw)) : null
   return (
-    <div className="card">
-      <div className="card-head">
+    <section className="panel">
+      <div className="panel-head">
         <div>
-          <h2>Building load (kW), last 2 hours</h2>
-          <p className="muted small">Kept under the {budgetKw} kW planning budget. {ceilingKw} kW is the simulation ceiling.</p>
+          <div className="eyebrow">Dynamic load balancing · last 2 hours</div>
+          <h2 style={{ marginTop: 6 }}>Building load (kW)</h2>
+          <div className="sub">Geysers fill only the space under the {budgetKw} kW budget. {ceilingKw} kW is the supply ceiling.{peak != null && <> Peak in this window: <b className="num">{peak} kW</b>.</>}</div>
         </div>
         <button className="btn link" onClick={() => setTable((t) => !t)}>{table ? 'Show chart' : 'Show as table'}</button>
       </div>
       {data.length === 0 ? (
         <p className="muted">No building telemetry in the last 2 hours. Start the simulator.</p>
       ) : table ? (
-        <div style={{ maxHeight: 280, overflow: 'auto' }}>
+        <div style={{ maxHeight: 300, overflow: 'auto' }}>
           <table className="data">
             <thead><tr><th>Time (IST)</th>{SERIES.map((s) => <th key={s.key}>{s.label}</th>)}<th>Total</th></tr></thead>
             <tbody>{data.slice().reverse().map((r) => (
-              <tr key={r.t}><td>{fmtTime(r.t)}</td>{SERIES.map((s) => <td key={s.key}>{r[s.key]}</td>)}<td>{r.total_kw}</td></tr>
+              <tr key={r.t}><td className="mono">{fmtTime(r.t)}</td>{SERIES.map((s) => <td key={s.key}>{r[s.key]}</td>)}<td>{r.total_kw}</td></tr>
             ))}</tbody>
           </table>
         </div>
       ) : (
-        <div style={{ height: 280 }} role="img" aria-label={`Stacked building load. Latest total ${data.at(-1).total_kw} kW against a ${budgetKw} kW budget.`}>
+        <div style={{ height: 300 }} role="img" aria-label={`Stacked building load. Latest total ${data.at(-1).total_kw} kW against a ${budgetKw} kW budget.`}>
           <ResponsiveContainer>
-            <AreaChart data={data} margin={{ top: 24, right: 90, bottom: 0, left: 0 }}>
+            <AreaChart data={data} margin={{ top: 22, right: 96, bottom: 0, left: 0 }}>
+              <defs>
+                {SERIES.map((s) => (
+                  <linearGradient key={s.key} id={`lc-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor={s.color} stopOpacity={0.75} /><stop offset="1" stopColor={s.color} stopOpacity={0.35} />
+                  </linearGradient>
+                ))}
+              </defs>
               <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="t" tickFormatter={fmtTime} stroke="var(--text-secondary)" tick={{ fontSize: 12 }} minTickGap={40} />
-              <YAxis domain={[0, Math.ceil(Math.max(ceilingKw + 8, ...data.map((d) => d.total_kw + 4)) / 10) * 10]} stroke="var(--text-secondary)"
-                tick={{ fontSize: 12 }} width={36} />
-              <Tooltip content={<Tip />} cursor={{ stroke: 'var(--text-secondary)', strokeWidth: 1 }} />
+              <XAxis dataKey="t" tickFormatter={fmtTime} stroke="#6c7a8c" tick={{ fontSize: 11 }} minTickGap={40} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
+              <YAxis domain={[0, 80]} ticks={[0, 20, 40, 60, 80]} stroke="#6c7a8c" tick={{ fontSize: 11 }} width={34} tickLine={false} axisLine={false} />
+              <Tooltip content={<Tip />} cursor={{ stroke: '#9eabbb', strokeWidth: 1 }} />
               {SERIES.map((s) => (
                 <Area key={s.key} type="stepAfter" dataKey={s.key} stackId="1" stroke={s.color} strokeWidth={2}
-                  fill={s.color} fillOpacity={0.55} isAnimationActive={false} />
+                  fill={`url(#lc-${s.key})`} isAnimationActive={false} />
               ))}
-              <ReferenceLine y={budgetKw} stroke="var(--text-secondary)" strokeDasharray="6 4"
-                label={{ value: `${budgetKw} kW budget`, position: 'right', fill: 'var(--text-secondary)', fontSize: 12, dy: 8 }} />
-              <ReferenceLine y={ceilingKw} stroke="var(--critical)" strokeDasharray="2 3"
-                label={{ value: `${ceilingKw} kW ceiling`, position: 'right', fill: 'var(--text-primary)', fontSize: 12, dy: -8 }} />
+              <ReferenceLine y={budgetKw} stroke="#d8f3ff" strokeWidth={1.5}
+                label={{ value: `${budgetKw} kW budget`, position: 'right', fill: '#d8f3ff', fontSize: 11, dy: 8, fontFamily: 'var(--mono)' }} />
+              <ReferenceLine y={ceilingKw} stroke="#ff4d5e" strokeDasharray="2 4"
+                label={{ value: `${ceilingKw} kW ceiling`, position: 'right', fill: '#ff8a95', fontSize: 11, dy: -8, fontFamily: 'var(--mono)' }} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       )}
       <div className="legend" aria-hidden={table}>
         {SERIES.map((s) => <span key={s.key}><span className="swatch" style={{ background: s.color }} />{s.label}</span>)}
+        <span><span className="swatch" style={{ background: '#d8f3ff', height: 2, verticalAlign: 3 }} />Budget</span>
+        <span><span className="swatch" style={{ background: '#ff4d5e', height: 2, verticalAlign: 3 }} />Ceiling</span>
       </div>
-    </div>
+    </section>
   )
 }

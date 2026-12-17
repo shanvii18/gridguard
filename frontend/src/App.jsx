@@ -1,9 +1,22 @@
 import { useEffect, useState } from 'react'
 import { MOCK } from './config'
 import { currentSession, logout } from './auth'
-import Login from './components/Login'
+import AuthScreen from './components/AuthScreen'
+import Pending from './components/Pending'
 import ResidentView from './components/ResidentView'
 import AdminView from './components/AdminView'
+import { Logo } from './components/icons'
+
+function Clock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const t = now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false })
+  const d = now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' })
+  return <span className="clock" aria-label={`Time in India ${t}`}>{d} · <b>{t}</b> IST</span>
+}
 
 export default function App() {
   const [session, setSession] = useState(undefined) // undefined = loading
@@ -21,38 +34,37 @@ export default function App() {
     <>
       {MOCK && (
         <div className="banner-mock" role="status">
-          DEMO DATA: not connected to AWS. All figures on this screen are placeholders.
+          DEMO DATA · NOT CONNECTED TO AWS · ALL FIGURES ON THIS SCREEN ARE PLACEHOLDERS
         </div>
       )}
       <header className="topbar">
         <div className="brand">
-          <h1>GridGuard</h1>
-          <span className="tag">Hot water on time. A building within its power budget.</span>
+          <Logo />
+          <span className="word">Grid<em>Guard</em></span>
         </div>
-        {session && (
-          <div className="who">
-            <span className="muted">
-              {session.role === 'admin' ? 'Building admin' : `Resident · Flat ${session.flatId}`}
-            </span>
-            <button className="btn" onClick={onLogout}>Sign out</button>
-          </div>
-        )}
+        <div className="right">
+          <Clock />
+          {session && (
+            <>
+              <span className="chip-role">
+                <span className="live-dot" aria-hidden="true" />
+                {session.role === 'admin' ? 'Building admin' : session.role === 'resident' ? `Flat ${session.flatId}` : 'Awaiting approval'}
+              </span>
+              <button className="btn ghost" onClick={onLogout}>Sign out</button>
+            </>
+          )}
+        </div>
       </header>
       {session === undefined ? (
         <main><p className="muted">Loading…</p></main>
       ) : !session ? (
-        <Login onSignedIn={setSession} />
+        <AuthScreen onSignedIn={setSession} />
       ) : session.role === 'admin' ? (
         <AdminView />
       ) : session.role === 'resident' && session.flatId ? (
-        <ResidentView flatId={session.flatId} />
+        <ResidentView flatId={session.flatId} name={session.name} />
       ) : (
-        <main>
-          <div className="card">
-            <h2>No access yet</h2>
-            <p className="muted">Your account is not linked to a flat. Ask the building admin to assign one.</p>
-          </div>
-        </main>
+        <Pending session={session} onApproved={setSession} />
       )}
     </>
   )

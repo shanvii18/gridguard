@@ -1,11 +1,12 @@
 // Device state → icon + label (colour is never the only cue).
 const STATES = {
-  heating: { cls: 'good', icon: '🔥', label: 'Heating' },
-  queued: { cls: 'neutral', icon: '⏳', label: 'Scheduled' },
-  paused: { cls: 'warning', icon: '⏸', label: 'Paused for building load' },
-  idle: { cls: 'neutral', icon: '○', label: 'Idle' },
+  heating: { cls: 'heat', icon: '🔥', label: 'Heating' },
+  queued: { cls: '', icon: '⏳', label: 'Scheduled' },
+  paused: { cls: 'cold', icon: '⏸', label: 'Paused for building load' },
+  idle: { cls: '', icon: '○', label: 'Idle' },
   override: { cls: 'warning', icon: '⚡', label: 'Manual override' },
-  no_data: { cls: 'neutral', icon: '?', label: 'No recent data' },
+  opt_out: { cls: 'cold', icon: '⌁', label: 'Opted out' },
+  no_data: { cls: '', icon: '?', label: 'No recent data' },
 }
 
 export default function StatePill({ state }) {

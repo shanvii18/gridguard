@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { api } from '../api'
 import { usePoll } from '../usePoll'
-import { fmtDate, fmtDateTime, fmtTime, minutesBetween, nextIstOccurrence } from '../time'
+import { fmtDate, fmtDateTime, fmtTime, nextIstOccurrence, toUtcIso } from '../time'
 import StatePill from './StatePill'
+import { Bolt, Flame } from './icons'
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const DAY_LABEL = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
@@ -12,6 +13,7 @@ const PRESETS = {
   weekdays: { label: 'Weekdays', days: DAYS.slice(0, 5) },
   weekend: { label: 'Weekend', days: ['sat', 'sun'] },
 }
+const C = 4.186
 
 function repeatText(days) {
   if (!days?.length) return 'One-off'
@@ -19,80 +21,225 @@ function repeatText(days) {
   return key && key !== 'once' ? PRESETS[key].label : days.map((d) => DAY_LABEL[d]).join(', ')
 }
 
-function PlanCard({ data }) {
+/** Tank fill = share of this cycle's modelled energy already delivered (telemetry energy_kwh ÷ estimate). */
+function progress(data) {
+  const est = data.heating_estimate
+  const st = data.status
+  const segs = (data.plan?.segments || []).filter((s) => s.status !== 'cancelled')
+  const now = Date.now()
+  if (st?.state === 'heating' || st?.state === 'override') return Math.min(1, (st.energy_kwh || 0) / est.kwh)
+  if (segs.length && segs.every((s) => new Date(s.end).getTime() <= now)) return 1
+  return 0
+}
+
+function Tank({ frac, inlet, target, heating }) {
+  const temp = inlet + frac * (target - inlet)
+  const h = 200, top = 26
+  const level = top + h * (1 - frac)
+  return (
+    <div className="tank-wrap">
+      <svg width="150" height="260" viewBox="0 0 150 260" role="img" aria-label={`Tank about ${Math.round(frac * 100)} percent heated, roughly ${Math.round(temp)} °C`}>
+        <defs>
+          <linearGradient id="tk-hot" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stopColor="#ff7a1a" /><stop offset=".7" stopColor="#ffad3b" /><stop offset="1" stopColor="#ffe2a0" />
+          </linearGradient>
+          <linearGradient id="tk-cold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1b3148" /><stop offset="1" stopColor="#10202f" /></linearGradient>
+          <clipPath id="tk-clip"><rect x="35" y={top} width="80" height={h} rx="34" /></clipPath>
+          <filter id="tk-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10" /></filter>
+        </defs>
+        {frac > 0 && <rect x="35" y={level} width="80" height={top + h - level} rx="30" fill="#ff8a1f" opacity=".45" filter="url(#tk-glow)" />}
+        <g clipPath="url(#tk-clip)">
+          <rect x="35" y={top} width="80" height={h} fill="url(#tk-cold)" />
+          <rect x="35" y={level} width="80" height={top + h - level} fill="url(#tk-hot)" style={{ transition: 'all 1s ease' }} />
+          {heating && <rect x="35" y={level - 3} width="80" height="6" fill="#fff" opacity=".35"><animate attributeName="opacity" values=".1;.5;.1" dur="1.6s" repeatCount="indefinite" /></rect>}
+        </g>
+        <rect x="35" y={top} width="80" height={h} rx="34" fill="none" stroke="#2a3646" strokeWidth="2" />
+        <rect x="67" y="8" width="16" height="18" rx="3" fill="#1a2330" stroke="#2a3646" />
+        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="117" x2="125" y1={top + h * f} y2={top + h * f} stroke="#2a3646" />)}
+        <text x="75" y={top + h + 26} textAnchor="middle" fontSize="20" fill="#e9eef4" fontFamily="var(--mono)" fontWeight="500">{Math.round(temp)}°C</text>
+      </svg>
+      <div className="tank-cap">{Math.round(frac * 100)}% heated · target {target} °C</div>
+    </div>
+  )
+}
+
+function Timeline({ segs, ready }) {
+  const now = Date.now()
+  const first = Math.min(...segs.map((s) => new Date(s.start).getTime()))
+  const s1 = Math.max(new Date(ready).getTime(), ...segs.map((s) => new Date(s.end).getTime()))
+  // Zoom to the heating window; include "now" only when it is within 90 min of it.
+  const s0 = now < first && first - now <= 90 * 60000 ? now : Math.min(first, Math.max(now, first - 90 * 60000))
+  const from = s0 - 10 * 60000, to = s1 + 15 * 60000, span = to - from
+  const nowVisible = now >= from && now <= to
+  const pos = (t) => `${Math.max(0, Math.min(100, ((t - from) / span) * 100))}%`
+  return (
+    <div className="timeline" role="img" aria-label={`Heating ${segs.map((s) => `${fmtTime(s.start)} to ${fmtTime(s.end)}`).join(' and ')}, ready by ${fmtTime(ready)}`}>
+      <div className="rail" />
+      {segs.map((s) => (
+        <div key={s.start} className={`seg ${s.status === 'infeasible' ? 'infeasible' : ''}`}
+          style={{ left: pos(new Date(s.start).getTime()), width: `calc(${pos(new Date(s.end).getTime())} - ${pos(new Date(s.start).getTime())})` }} />
+      ))}
+      {nowVisible && <><div className="now" style={{ left: pos(now) }} /><span className="lab now-l" style={{ left: pos(now) }}>now</span></>}
+      <div className="flag" style={{ left: pos(new Date(ready).getTime()) }} /><span className="lab" style={{ left: pos(new Date(ready).getTime()) }}>ready {fmtTime(ready)}</span>
+      <span className="ends" style={{ left: 0 }}>{fmtTime(toUtcIso(new Date(from)))}</span>
+      <span className="ends" style={{ right: 0 }}>{fmtTime(toUtcIso(new Date(to)))}</span>
+    </div>
+  )
+}
+
+function Hero({ data }) {
   const plan = data.plan
+  const segs = (plan?.segments || []).filter((s) => s.status !== 'cancelled')
   const next = data.requests?.[0]
-  if (!plan) {
-    return (
-      <div className="card">
-        <h2>Your hot water</h2>
-        <p className="muted">{next ? 'Scheduling your request. Your heating window will appear here shortly.' : 'No request yet. Tell us when you need hot water below.'}</p>
+  const est = data.heating_estimate
+  const frac = progress(data)
+  const heating = data.status?.state === 'heating'
+  const optedOut = data.device.mode === 'opt_out'
+  const ready = plan?.infeasible ? plan.eta : next?.ready_by || plan?.ready_at
+
+  return (
+    <section className="r-hero">
+      <div>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <div className="eyebrow">Flat {data.flat_id} · {data.device.tank_l} L · {data.device.rated_kw} kW geyser</div>
+          {data.status && <StatePill state={optedOut ? 'opt_out' : data.status.state} />}
+        </div>
+        {optedOut ? (
+          <>
+            <div className="ready">Your geyser runs<br /><em style={{ color: 'var(--cold)' }}>on its own timer.</em></div>
+            <p className="lede">You have opted out of GridGuard scheduling. Switch it back on below whenever you like; the building plans around your geyser either way.</p>
+          </>
+        ) : !segs.length ? (
+          <>
+            <div className="ready">{next ? <>Planning your <em style={{ color: 'var(--heat)' }}>hot water…</em></> : <>When do you need <em style={{ color: 'var(--heat)' }}>hot water?</em></>}</div>
+            <p className="lede">{next ? 'GridGuard is fitting your request into the building budget. Your heating window appears here in a moment.' : 'Set a ready-by time below. GridGuard decides when to switch your geyser on.'}</p>
+          </>
+        ) : (
+          <>
+            <div className="ready">
+              {plan.infeasible ? 'Earliest ready at' : 'Hot water ready by'}<br />
+              <span className="t">{fmtTime(ready)}</span><span className="z">IST · {fmtDate(ready)}</span>
+            </div>
+            {plan.infeasible ? (
+              <p className="lede"><span className="pill warning" style={{ marginRight: 8 }}>⚠ building at capacity</span>
+                {next ? `${fmtTime(next.ready_by)} could not fit within the building's power budget. ` : ''}This is the earliest time without overloading the supply.</p>
+            ) : (
+              <p className="lede">
+                {heating ? <><Flame style={{ width: 15, verticalAlign: -2, color: 'var(--heat)' }} /> Heating now. </> : null}
+                Geyser on {segs.map((s) => `${fmtTime(s.start)}–${fmtTime(s.end)}`).join(' and ')}
+                {segs.length > 1 ? ', split in two to stay within the building budget.' : '.'} About {est.minutes} min for {est.kwh} kWh.
+              </p>
+            )}
+            <Timeline segs={segs} ready={ready} />
+            <p className="footnote">Plan v{plan.version}. If the internet drops, your geyser keeps this schedule until {fmtDateTime(plan.valid_until)}.</p>
+          </>
+        )}
       </div>
-    )
+      <Tank frac={optedOut ? 0 : frac} inlet={est.inlet_c} target={est.target_c} heating={heating} />
+    </section>
+  )
+}
+
+function Controls({ data, onChanged }) {
+  const [busy, setBusy] = useState('')
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const managed = data.device.mode === 'managed'
+  const est = data.heating_estimate
+
+  async function heatNow() {
+    setBusy('heat')
+    setErr('')
+    setMsg('')
+    try {
+      const ready = new Date(Date.now() + (Math.ceil(est.minutes) + 6) * 60000)
+      ready.setSeconds(0, 0)
+      await api.createRequest({ ready_by: toUtcIso(ready), target_c: est.target_c, repeat_days: [] })
+      setMsg(`Asked for hot water by ${fmtTime(toUtcIso(ready))}. It starts now if the building has room; otherwise you'll see the earliest time above.`)
+      setTimeout(onChanged, 1200)
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setBusy('')
+    }
   }
-  const segs = plan.segments
-  const winStart = new Date(new Date(segs[0].start).getTime() - 15 * 60000)
-  const winEnd = new Date(new Date(next?.ready_by || plan.ready_at).getTime() + 10 * 60000)
-  const span = winEnd - winStart
-  const pos = (iso) => `${Math.max(0, Math.min(100, ((new Date(iso) - winStart) / span) * 100))}%`
-  const width = (s) => `${((new Date(s.end) - new Date(s.start)) / span) * 100}%`
+
+  async function toggle() {
+    setBusy('mode')
+    setErr('')
+    setMsg('')
+    try {
+      await api.setMode(managed ? 'opt_out' : 'managed')
+      setMsg(managed ? 'Opted out. Your geyser now follows its own timer.' : 'Welcome back. GridGuard is planning your next heat-up.')
+      onChanged()
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setBusy('')
+    }
+  }
 
   return (
-    <div className="card">
-      <div className="card-head">
-        <h2>Your hot water</h2>
-        {data.status && <StatePill state={data.status.state} />}
-      </div>
-      {plan.infeasible ? (
-        <div className="plan-hero">
-          <span className="pill warning">⚠ Building is at capacity</span>
-          <span className="big">Ready by {fmtTime(plan.eta)}</span>
-          <span className="muted">
-            {next ? `We could not fit ${fmtTime(next.ready_by)} within the building's power budget. ` : ''}
-            This is the earliest time we can have your water hot without overloading the building.
-          </span>
+    <section className="panel">
+      <div className="grid-2" style={{ gap: 16 }}>
+        <div>
+          <div className="eyebrow">Need it sooner?</div>
+          <h2 style={{ marginTop: 6 }}>Heat now</h2>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>Starts straight away if the building has spare power, otherwise gives you the earliest time. It never pushes the building over its budget.</p>
+          <button className="btn primary" onClick={heatNow} disabled={!!busy || !managed}><Bolt style={{ width: 16 }} />{busy === 'heat' ? 'Asking…' : `Heat now (~${Math.round(est.minutes)} min)`}</button>
         </div>
-      ) : (
-        <div className="plan-hero">
-          <span className="muted">Hot water ready by</span>
-          <span className="big">{fmtTime(next?.ready_by || plan.ready_at)} <span className="muted small">IST · {fmtDate(next?.ready_by || plan.ready_at)}</span></span>
-          <span className="muted">
-            Heating {segs.map((s) => `${fmtTime(s.start)}–${fmtTime(s.end)}`).join(' and ')}
-            {segs.length > 1 && ' (split to stay within the building budget)'}
-          </span>
+        <div>
+          <div className="eyebrow">Your choice</div>
+          <h2 style={{ marginTop: 6 }}>GridGuard scheduling</h2>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>On: GridGuard times your geyser around the building. Off: your geyser runs on its own timer.</p>
+          <label className="switch">
+            <input type="checkbox" checked={managed} onChange={toggle} disabled={!!busy} />
+            <span className="track" aria-hidden="true" />
+            <span>{managed ? 'On (opted in)' : 'Off (opted out)'}</span>
+          </label>
         </div>
-      )}
-      <div className="timeline" role="img" aria-label={`Heating ${segs.map((s) => `${fmtTime(s.start)} to ${fmtTime(s.end)}`).join(', ')}`}>
-        {segs.map((s) => (
-          <div key={s.start} className={`seg ${s.status === 'infeasible' ? 'infeasible' : ''}`} style={{ left: pos(s.start), width: width(s) }} />
-        ))}
-        {next && <div className="ready" style={{ left: pos(next.ready_by) }} title="Ready-by" />}
       </div>
-      <div className="timeline-labels"><span>{fmtTime(winStart.toISOString())}</span><span>▮ heating · │ ready-by</span><span>{fmtTime(winEnd.toISOString())}</span></div>
-      <p className="footnote">Plan v{plan.version}. Your geyser keeps this schedule even if the internet drops, until {fmtDateTime(plan.valid_until)}.</p>
-    </div>
+      {msg && <p className="ok-msg" role="status" style={{ marginTop: 12 }}>✓ {msg}</p>}
+      {err && <p className="error" role="alert" style={{ marginTop: 12 }}>{err}</p>}
+    </section>
   )
 }
 
-function Calculator({ est }) {
-  if (!est) return null
+function Calculator({ est, tariff }) {
+  const [v, setV] = useState({ tank: est.tank_l, inlet: est.inlet_c, target: est.target_c, kw: est.rated_kw, loss: est.loss_factor })
+  const set = (k) => (e) => setV({ ...v, [k]: e.target.value })
+  const n = (x) => Number(x)
+  const valid = n(v.tank) > 0 && n(v.kw) > 0 && n(v.target) > n(v.inlet) && n(v.loss) >= 1
+  const minutes = valid ? (n(v.tank) * C * (n(v.target) - n(v.inlet)) / n(v.kw)) * n(v.loss) / 60 : null
+  const kwh = valid ? n(v.tank) * C * (n(v.target) - n(v.inlet)) / 3600 * n(v.loss) : null
+  const field = (k, label, props) => (
+    <label className="field"><span className="label">{label}</span><input type="number" value={v[k]} onChange={set(k)} {...props} /></label>
+  )
   return (
-    <div className="card">
-      <h2>Heating estimate</h2>
-      <div className="grid-2" style={{ marginTop: 12 }}>
-        <div className="stat"><div className="label">Heating time</div><div className="value">{est.minutes}<span className="unit">min</span></div></div>
-        <div className="stat"><div className="label">Energy per heat-up</div><div className="value">{est.kwh}<span className="unit">kWh</span></div></div>
+    <section className="panel">
+      <div className="panel-head">
+        <div><div className="eyebrow">Heating calculator</div><h2 style={{ marginTop: 6 }}>How long will it take?</h2></div>
+        <button className="btn link" onClick={() => setV({ tank: est.tank_l, inlet: est.inlet_c, target: est.target_c, kw: est.rated_kw, loss: est.loss_factor })}>Reset to my geyser</button>
       </div>
-      <p className="footnote">
-        {est.tank_l} L tank · {est.rated_kw} kW heater · {est.inlet_c}→{est.target_c} °C · loss factor {est.loss_factor}.
-        t = m × 4.186 × ΔT ÷ P × {est.loss_factor}. Estimated from a physics model, not measured.
-      </p>
-    </div>
+      <div className="calc-grid">
+        {field('tank', 'Tank (L)', { min: 5, max: 200, step: 1 })}
+        {field('inlet', 'Inlet °C', { min: 0, max: 40, step: 0.5 })}
+        {field('target', 'Target °C', { min: 30, max: 75, step: 1 })}
+        {field('kw', 'Power (kW)', { min: 0.5, max: 6, step: 0.1 })}
+        {field('loss', 'Loss factor', { min: 1, max: 2, step: 0.05 })}
+      </div>
+      <div className="calc-out">
+        <div className="kpi"><div className="eyebrow">Time</div><div className="v">{minutes ? minutes.toFixed(1) : '–'}<small>min</small></div></div>
+        <div className="kpi"><div className="eyebrow">Energy</div><div className="v">{kwh ? kwh.toFixed(2) : '–'}<small>kWh</small></div></div>
+        <div className="kpi"><div className="eyebrow">Cost</div><div className="v">{kwh && tariff ? `₹${(kwh * tariff).toFixed(1)}` : '–'}</div><div className="s">{tariff ? `at ₹${tariff}/kWh (assumed)` : 'no tariff set'}</div></div>
+      </div>
+      <p className="footnote">t = m × 4.186 × ΔT ÷ P × loss factor. A physics model with editable assumptions, not a measurement.</p>
+    </section>
   )
 }
 
-function RequestForm({ onCreated }) {
-  const [time, setTime] = useState('08:00')
+function RequestForm({ onCreated, disabled }) {
+  const [time, setTime] = useState('07:30')
   const [preset, setPreset] = useState('weekdays')
   const [days, setDays] = useState(PRESETS.weekdays.days)
   const [target, setTarget] = useState(55)
@@ -108,7 +255,6 @@ function RequestForm({ onCreated }) {
     setPreset('custom')
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : DAYS.filter((x) => cur.includes(x) || x === d)))
   }
-
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
@@ -117,7 +263,7 @@ function RequestForm({ onCreated }) {
     try {
       const ready_by = nextIstOccurrence(time)
       await api.createRequest({ ready_by, target_c: Number(target), repeat_days: days })
-      setMsg(`Saved. Hot water by ${time} IST from ${fmtDate(ready_by)}. GridGuard is fitting it into the building budget now.`)
+      setMsg(`Saved. Hot water by ${time} IST from ${fmtDate(ready_by)}.`)
       onCreated()
     } catch (err) {
       setError(err.message)
@@ -127,41 +273,42 @@ function RequestForm({ onCreated }) {
   }
 
   return (
-    <div className="card">
-      <h2>When do you need hot water?</h2>
-      <p className="muted small">You choose when. GridGuard decides when to switch your geyser on.</p>
-      <form onSubmit={submit} style={{ display: 'grid', gap: 14, marginTop: 10 }}>
-        <label className="field">Ready by (IST)
+    <section className="panel">
+      <div className="eyebrow">Smart pre-heat</div>
+      <h2 style={{ marginTop: 6 }}>When do you need hot water?</h2>
+      <p className="muted small" style={{ marginTop: 4 }}>You choose when. GridGuard chooses when to switch your geyser on.</p>
+      <form onSubmit={submit} style={{ display: 'grid', gap: 16, marginTop: 14 }}>
+        <label className="field"><span className="label">Ready by (IST)</span>
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
         </label>
-        <div className="field">Repeat
-          <div className="row">
-            {Object.entries(PRESETS).map(([k, p]) => (
-              <button type="button" key={k} className="chip" aria-pressed={preset === k} onClick={() => pickPreset(k)}>{p.label}</button>
-            ))}
-          </div>
-          <div className="row">
-            {DAYS.map((d) => (
-              <button type="button" key={d} className="chip" aria-pressed={days.includes(d)} onClick={() => toggleDay(d)}>{DAY_LABEL[d]}</button>
-            ))}
-          </div>
+        <div className="field"><span className="label">Repeat</span>
+          <div className="row">{Object.entries(PRESETS).map(([k, p]) => (
+            <button type="button" key={k} className="chip" aria-pressed={preset === k} onClick={() => pickPreset(k)}>{p.label}</button>
+          ))}</div>
+          <div className="row">{DAYS.map((d) => (
+            <button type="button" key={d} className="chip day" aria-pressed={days.includes(d)} onClick={() => toggleDay(d)}>{DAY_LABEL[d]}</button>
+          ))}</div>
         </div>
-        <label className="field">Water temperature: {target} °C
+        <label className="field"><span className="label">Water temperature · <b className="mono" style={{ color: 'var(--heat)' }}>{target} °C</b></span>
           <input type="range" min="35" max="60" step="1" value={target} onChange={(e) => setTarget(e.target.value)} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        {msg && <p className="small" role="status">✓ {msg}</p>}
-        <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save request'}</button>
+        {msg && <p className="ok-msg" role="status">✓ {msg}</p>}
+        <button className="btn primary" disabled={busy || disabled}>{busy ? 'Saving…' : 'Save'}</button>
+        {disabled && <p className="small muted">Turn GridGuard scheduling on to save routines.</p>}
       </form>
-    </div>
+    </section>
   )
 }
 
-export default function ResidentView() {
-  const { data, error, loading, refresh } = usePoll(() => api.myPlan(), 15000)
+export default function ResidentView({ name }) {
+  const { data, error, loading, refresh } = usePoll(() => api.myPlan(), 12000)
+  const { data: metrics } = usePoll(() => api.metrics(false), 30000)
+  const tariff = metrics?.limits?.tariff_inr_per_kwh
 
   return (
     <main>
+      {name && <div className="eyebrow">Good to see you, {name}</div>}
       {error && <p className="error" role="alert">{error}</p>}
       {loading && !data && <p className="muted">Loading your plan…</p>}
       {data?.alert && (
@@ -172,31 +319,30 @@ export default function ResidentView() {
       )}
       {data && (
         <>
+          <Hero data={data} />
+          <Controls data={data} onChanged={refresh} />
           <div className="grid-2">
-            <PlanCard data={data} />
-            <Calculator est={data.heating_estimate} />
-          </div>
-          <div className="grid-2">
-            <RequestForm onCreated={refresh} />
-            <div className="card">
-              <h2>Your routines</h2>
-              {data.requests.length === 0 ? (
-                <p className="muted">None yet.</p>
-              ) : (
-                <table className="data" style={{ marginTop: 8 }}>
-                  <thead><tr><th>Ready by</th><th>Repeat</th><th>Temp</th></tr></thead>
-                  <tbody>
-                    {data.requests.map((r) => (
-                      <tr key={r.request_id}><td>{fmtTime(r.ready_by)} IST</td><td>{repeatText(r.repeat_days)}</td><td>{r.target_c} °C</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              <p className="footnote" style={{ marginTop: 12 }}>
-                Simulated building with virtual geysers. Ready times are estimates from the heating model.
-              </p>
+            <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} />
+            <div className="stack">
+              <section className="panel">
+                <div className="eyebrow">Recurring routine</div>
+                <h2 style={{ marginTop: 6 }}>Your routines</h2>
+                {data.requests.length === 0 ? <p className="muted">None yet.</p> : (
+                  <table className="data" style={{ marginTop: 10 }}>
+                    <thead><tr><th>Ready by</th><th>Repeat</th><th>Temp</th></tr></thead>
+                    <tbody>{data.requests.map((r) => (
+                      <tr key={r.request_id}><td className="mono">{fmtTime(r.ready_by)} IST</td><td>{repeatText(r.repeat_days)}</td><td>{r.target_c} °C</td></tr>
+                    ))}</tbody>
+                  </table>
+                )}
+                {metrics?.building && (
+                  <p className="footnote">Building right now: <b className="mono">{metrics.building.headroom_kw} kW</b> of headroom for geysers under the {metrics.limits.planning_budget_kw} kW budget.</p>
+                )}
+              </section>
+              <Calculator est={data.heating_estimate} tariff={tariff} />
             </div>
           </div>
+          <p className="footnote">Simulated building with virtual geysers. Ready times are estimates from the heating model. You only ever see your own flat.</p>
         </>
       )}
     </main>
