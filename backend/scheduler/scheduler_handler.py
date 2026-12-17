@@ -7,6 +7,10 @@ Triggers (all async, payload {"reason": ...}):
   - API after POST /requests                → "new_request"
   - Ingest when pump/base load jumps        → "building_load_change"  (safety event: may break the plan lock)
   - Admin POST /demo {"action": "replan"}   → "demo"
+  Optional "resend": true (admin replan, cloud_reconnect): after replanning, every managed flat whose current
+  plan is still valid gets that plan published again with its existing version (slide 09 "on reconnect
+  reconcile"). A device that already holds it treats it as a duplicate; a device that restarted or missed
+  commands while offline gets its plan back. Versions are not bumped, so nothing is replanned twice.
 
 The allocation algorithm is Manas's `gridguard_shared.scheduler.plan_building`. This handler only
 loads state, calls it, then versions, stores and publishes the result:
@@ -132,5 +136,25 @@ def handler(event: dict[str, Any] | None = None, context: Any = None) -> dict[st
             skipped.append(flat_id)
         else:
             published[flat_id] = version
-    log.info("replan reason=%s published=%d skipped=%d errors=%d", reason, len(published), len(skipped), len(errors))
-    return {"status": "ok", "reason": reason, "published": published, "skipped": skipped, "errors": errors}
+    resent = _resend_current(inp, by_flat, published, issued_at, now) if event.get("resend") else []
+    log.info("replan reason=%s published=%d skipped=%d errors=%d resent=%d",
+             reason, len(published), len(skipped), len(errors), len(resent))
+    return {"status": "ok", "reason": reason, "published": published, "skipped": skipped, "errors": errors,
+            "resent": resent}
+
+
+def _resend_current(inp: scheduler.SchedulerInput, by_flat: dict[str, Device], published: dict[str, int],
+                    issued_at: str, now: datetime) -> list[str]:
+    """Publish each managed flat's current, still-valid plan again (same version). Returns the flats."""
+    out = []
+    for flat_id, plans in sorted(inp.current_plans.items()):
+        device = by_flat.get(flat_id)
+        if flat_id in published or not plans or device is None or device.mode == "opt_out":
+            continue
+        valid_until = max(p.valid_until for p in plans)
+        if parse_utc(valid_until, "valid_until") <= now:
+            continue
+        aws.publish(f"gridguard/cmd/{flat_id}",
+                    plan_command(flat_id, plans[0].version, valid_until, plans, issued_at, device.mode))
+        out.append(flat_id)
+    return out

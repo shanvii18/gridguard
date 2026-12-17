@@ -239,14 +239,14 @@ def post_demo(event, who):
     if action in DEMO_ACTIONS_NEED_FLAT and not (isinstance(flat_id, str) and FLAT_ID_RE.match(flat_id)):
         raise HttpError(400, f"{action} needs a valid flat_id")
     if action == "replan":
-        aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "demo"})
+        aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "demo", "resend": True})
     else:
         msg = {"action": action, "issued_at": to_iso(mv.utc_now())}
         if action in DEMO_ACTIONS_NEED_FLAT:
             msg["flat_id"] = flat_id
         aws.publish("gridguard/demo", msg)
         if action == "cloud_reconnect":   # slide 09: on reconnect reconcile and replan
-            aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "demo"})
+            aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "demo", "resend": True})
     return _resp(202, {"accepted": action})
 
 

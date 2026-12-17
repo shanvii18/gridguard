@@ -207,7 +207,7 @@ def test_demo_admin_only_and_publishes(env):
     assert call("POST /demo", "admin", {"action": "inject_fault", "flat_id": "F07"})[0] == 202
     assert iot.published[-1]["topic"] == "gridguard/demo" and iot.published[-1]["payload"]["flat_id"] == "F07"
     assert call("POST /demo", "admin", {"action": "replan"})[0] == 202
-    assert lam.invocations[-1]["payload"] == {"reason": "demo"}
+    assert lam.invocations[-1]["payload"] == {"reason": "demo", "resend": True}
 
 
 @pytest.mark.parametrize("bullet,ok", [

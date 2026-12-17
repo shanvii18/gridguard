@@ -83,3 +83,23 @@ def test_concurrent_version_bump_skips_flat(env, monkeypatch):
     t["devices"].update_item = racing
     out = sh.handler({"now": NOW})
     assert "F01" in out["skipped"] and not any(p["topic"].endswith("F01") for p in iot.published)
+
+
+def test_resend_publishes_current_plans_again_without_new_versions(env, monkeypatch):
+    """cloud_reconnect / admin replan: a restarted device gets its still-valid plan back (same version)."""
+    t, iot, seen = env
+    sh.handler({"reason": "new_request", "now": NOW})
+    monkeypatch.setattr(sh, "CORE", lambda inp: {})          # second run: nothing changed
+    iot.published.clear()
+    out = sh.handler({"reason": "demo", "resend": True, "now": NOW})
+    cmds = {p["payload"]["flat_id"]: p["payload"]["version"] for p in iot.published if p["topic"].startswith("gridguard/cmd/")}
+    assert out["published"] == {} and cmds == {"F01": 1, "F02": 4} and out["resent"] == ["F01", "F02"]   # never opted-out F03
+    assert t["devices"].items[("F02", None)]["plan_version"] == 4                                        # no version bump
+
+
+def test_no_resend_without_flag(env, monkeypatch):
+    t, iot, seen = env
+    sh.handler({"reason": "new_request", "now": NOW})
+    monkeypatch.setattr(sh, "CORE", lambda inp: {})
+    iot.published.clear()
+    assert sh.handler({"reason": "tick", "now": NOW})["resent"] == [] and not iot.published
