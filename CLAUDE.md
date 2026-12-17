@@ -15,7 +15,7 @@
 
 ## Feature tracker (work feature by feature, not person by person)
 Whoever is on slot takes the **first feature that is not ✅**, finishes it (code → AWS → acceptance check), ticks it, commits, pushes (diff shown to Shanvi first) and writes a Handoff Log line.
-Legend: **Code** = built + pytest green locally · **AWS** = running in our AWS account (us-east-1) · **Accept** = playbook slide 15 check passed on AWS.
+Legend: **Code** = built + pytest green locally · **AWS** = running in our AWS account (us-east-1) · **Accept** = playbook slide 15 check passed on AWS · ◐ = partly checked (see the newest Handoff Log entry).
 Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:00**. P0 freeze: **Dec 19, midnight**.
 
 | # | Feature | Code | AWS | Accept | What "done" means |
@@ -25,17 +25,17 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | 5 | 50-device digital twin | ✅ | ✅ | ✅ | admin tower shows live states for all 50 |
 | 1 | Smart pre-heat (ready-by → slots) | ✅ | ✅ | ⬜ | request → plan + command on `gridguard/cmd/F07` within 10 s |
 | 2 | Recurring routines (presets) | ✅ | ⬜ | ⬜ | weekday routine plans the next IST weekday |
-| 3 | Dynamic load balancing | ✅ | ⬜ | ⬜ | pump ON → replan in seconds, load stays ≤ 68 kW |
-| 4 | Automatic fairness (EDF + rotation, no credits) | ✅ | ⬜ | ⬜ | infeasible flat gets ETA; delays rotate in benchmark |
-| 10 | Fault detection | ✅ | ⬜ | ⬜ | inject fault → one open alert in admin view; clears on idle |
-| 9 | Offline & opt-in & capacity-aware override | ✅ | ⬜ | ⬜ | disconnect → cached plan runs; reconnect → replan; opt-out/in works; Heat now respects budget |
-| 6 | Live comparison (3 modes) | ✅ | ⬜ | ⬜ | benchmark uploaded; admin chart shows 3 modes |
-| 8 | Impact metrics (peak, min above limit, on-time, kWh, cost) | ✅ | ⬜ | ⬜ | same as 6, with ₹ at the scenario tariff |
-| 12 | Privacy + 100-morning benchmark | ✅ | ⬜ | ⬜ | resident token can't read another flat (403); 100 mornings uploaded |
+| 3 | Dynamic load balancing | ✅ | ✅ | ✅ | pump ON → replan in seconds, load stays ≤ 68 kW |
+| 4 | Automatic fairness (EDF + rotation, no credits) | ✅ | ◐ | ◐ | infeasible flat gets ETA; delays rotate in benchmark |
+| 10 | Fault detection | ✅ | ✅ | ◐ | inject fault → one open alert in admin view; clears on idle |
+| 9 | Offline & opt-in & capacity-aware override | ✅ | ◐ | ◐ | disconnect → cached plan runs; reconnect → replan; opt-out/in works; Heat now respects budget |
+| 6 | Live comparison (3 modes) | ✅ | ✅ | ◐ | benchmark uploaded; admin chart shows 3 modes |
+| 8 | Impact metrics (peak, min above limit, on-time, kWh, cost) | ✅ | ✅ | ◐ | same as 6, with ₹ at the scenario tariff |
+| 12 | Privacy + 100-morning benchmark | ✅ | ◐ | ◐ | resident token can't read another flat (403); 100 mornings uploaded |
 | 7 | Heating calculator (editable) | ✅ | ⬜ | ⬜ | on the live site |
 | L | Login + onboarding (D5, revised) | ✅ | ⬜ | ⬜ | sign up → code → straight into own flat's resident view; admin can switch to "Resident view" of any flat |
 | 11 | Bedrock report + template fallback | ✅ | ⬜ | ⬜ | template works now; Bedrock only if the support case unblocks it (optional) |
-| H | Amplify Hosting live link (no DEMO banner) | ✅ | ✅ | ⬜ | `main.<id>.amplifyapp.com` shows live data |
+| H | Amplify Hosting live link (no DEMO banner) | ✅ | ✅ | ✅ | `main.<id>.amplifyapp.com` shows live data |
 | V | Video ≤ 2:55 (script below) | ⬜ | — | ⬜ | unlisted YouTube link opens signed-out |
 | W | Writeup + README | draft (`docs/writeup.md`) | — | ⬜ | submitted |
 | P1 | Predictive overload / urgent hot water / cold-wave | ⬜ | ⬜ | ⬜ | **only after P0 freeze** |
