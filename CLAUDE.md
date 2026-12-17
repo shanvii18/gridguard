@@ -29,8 +29,8 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | 4 | Automatic fairness (EDF + rotation, no credits) | ✅ | ◐ | ◐ | infeasible flat gets ETA; delays rotate in benchmark |
 | 10 | Fault detection | ✅ | ✅ | ◐ | inject fault → one open alert in admin view; clears on idle |
 | 9 | Offline & opt-in & capacity-aware override | ✅ | ◐ | ◐ | disconnect → cached plan runs; reconnect → replan; opt-out/in works; Heat now respects budget |
-| 6 | Live comparison (3 modes) | ✅ | ✅ | ◐ | benchmark uploaded; admin chart shows 3 modes |
-| 8 | Impact metrics (peak, min above limit, on-time, kWh, cost) | ✅ | ✅ | ◐ | same as 6, with ₹ at the scenario tariff |
+| 6 | Live comparison (3 modes) | ✅ | ✅ | ✅ | benchmark uploaded; admin chart shows 3 modes |
+| 8 | Impact metrics (peak, min above limit, on-time, kWh, cost) | ✅ | ✅ | ✅ | same as 6, with ₹ at the scenario tariff |
 | 12 | Privacy + 100-morning benchmark | ✅ | ◐ | ◐ | resident token can't read another flat (403); 100 mornings uploaded |
 | 7 | Heating calculator (editable) | ✅ | ⬜ | ⬜ | on the live site |
 | L | Login + onboarding (D5, revised) | ✅ | ⬜ | ⬜ | sign up → code → straight into own flat's resident view; admin can switch to "Resident view" of any flat |
