@@ -18,8 +18,8 @@ Slots: ☀ = Shanvi (morning + afternoon) · ☾ = Manas (night). Hard deadline:
 
 **Thu Dec 17**
 - ☀ ✅ foundation, API, scheduler, simulator, benchmark, UI redesign, onboarding (D5–D7).
-- ☀ [ ] AWS account: Support case (Account and billing) + card with international/online payments on; message organizers (credits form + Plan B question).
-- ☀ [ ] Vercel preview of `frontend/` (demo data, internal only); SheerID student verification (both, any time).
+- ☀ [~] AWS account: both accounts created, still pending AWS verification ("2 hours to 2 days"). Manas emailed support (Dec 16 night); Shanvi opened a Support case and is chatting with an agent (Dec 17). Test: if DynamoDB → Create table works, the account is usable; deploy without waiting for Bedrock (template fallback covers it). Still to do: message organizers (credits form + Plan B question).
+- ☀ [ ] Vercel preview of `frontend/` (demo data, internal only). ✅ SheerID student verification done (both).
 - ☾ [ ] Review scheduler/simulator/benchmark (tune, don't rewrite). Build `simulator/run_live.py`: MQTT to IoT Core (telemetry + building every step and on pump switch), cmd cache with stale-version rejection, `valid_until` → defer, demo actions (pump, fault, disconnect/reconnect with a conservative local budget). Unit-test it without AWS.
 
 **Fri Dec 18: AWS day**
