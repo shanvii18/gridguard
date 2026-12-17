@@ -1,0 +1,72 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CloudFormationGridGuardStacks",
+      "Effect": "Allow",
+      "Action": "cloudformation:*",
+      "Resource": [
+        "arn:aws:cloudformation:us-east-1:ACCOUNT_ID:stack/gridguard-*/*",
+        "arn:aws:cloudformation:us-east-1:ACCOUNT_ID:stack/aws-sam-cli-managed-default/*",
+        "arn:aws:cloudformation:us-east-1:aws:transform/Serverless-2016-10-31"
+      ]
+    },
+    {
+      "Sid": "CloudFormationReadOnlyGlobal",
+      "Effect": "Allow",
+      "Action": ["cloudformation:ValidateTemplate", "cloudformation:GetTemplateSummary", "cloudformation:ListStacks"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "SamArtifactBucket",
+      "Effect": "Allow",
+      "Action": ["s3:CreateBucket", "s3:PutObject", "s3:GetObject", "s3:ListBucket", "s3:PutBucketPolicy",
+                 "s3:PutBucketVersioning", "s3:PutEncryptionConfiguration", "s3:PutBucketPublicAccessBlock",
+                 "s3:GetBucketLocation", "s3:PutBucketTagging", "s3:GetBucketPolicy"],
+      "Resource": ["arn:aws:s3:::aws-sam-cli-managed-default-*", "arn:aws:s3:::aws-sam-cli-managed-default-*/*"]
+    },
+    {
+      "Sid": "LambdaGridGuard",
+      "Effect": "Allow",
+      "Action": "lambda:*",
+      "Resource": [
+        "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:gridguard-*",
+        "arn:aws:lambda:us-east-1:ACCOUNT_ID:layer:gridguard-*",
+        "arn:aws:lambda:us-east-1:ACCOUNT_ID:layer:gridguard-*:*"
+      ]
+    },
+    {
+      "Sid": "IamRolesForGridGuardLambdasOnly",
+      "Effect": "Allow",
+      "Action": ["iam:CreateRole", "iam:DeleteRole", "iam:GetRole", "iam:PassRole", "iam:TagRole", "iam:UntagRole",
+                 "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:GetRolePolicy",
+                 "iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/gridguard-*"
+    },
+    {
+      "Sid": "DynamoDbGridGuardTables",
+      "Effect": "Allow",
+      "Action": "dynamodb:*",
+      "Resource": "arn:aws:dynamodb:us-east-1:ACCOUNT_ID:table/gridguard-*"
+    },
+    {
+      "Sid": "IoTCore",
+      "Effect": "Allow",
+      "Action": ["iot:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "Logs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:DeleteLogGroup", "logs:PutRetentionPolicy", "logs:DescribeLogGroups",
+                 "logs:FilterLogEvents", "logs:GetLogEvents", "logs:TagResource", "logs:TagLogGroup"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "Budgets",
+      "Effect": "Allow",
+      "Action": ["budgets:ViewBudget", "budgets:ModifyBudget"],
+      "Resource": "arn:aws:budgets::ACCOUNT_ID:budget/gridguard-*"
+    }
+  ]
+}

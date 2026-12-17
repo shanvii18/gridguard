@@ -1,0 +1,234 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  GridGuard (AWS Winter Hacks 2026) — Day 1 stack: INGEST pipeline
+  (IoT Core → ingest Lambda → DynamoDB) + data-contract tables + fault alerts + budget alert.
+  Day 2 adds: Scheduler Lambda, EventBridge, command path, API Gateway + Cognito.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+  BudgetEmail:
+    Type: String
+    Default: ""
+    Description: Email for the monthly budget alert (leave empty to skip creating the budget).
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 20
+  TelemetryTtlDays:
+    Type: Number
+    Default: 7
+
+Conditions:
+  HasBudgetEmail: !Not [!Equals [!Ref BudgetEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.11
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 10
+    Tags:
+      project: gridguard
+
+Resources:
+  # ---------------- DynamoDB (data contract, playbook slide 10) ----------------
+  DevicesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub gridguard-${Stage}-devices
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: flat_id, AttributeType: S }]
+      KeySchema: [{ AttributeName: flat_id, KeyType: HASH }]
+
+  TelemetryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub gridguard-${Stage}-telemetry
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: flat_id, AttributeType: S }
+        - { AttributeName: timestamp, AttributeType: S }
+      KeySchema:
+        - { AttributeName: flat_id, KeyType: HASH }
+        - { AttributeName: timestamp, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expires_at, Enabled: true }
+
+  RequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub gridguard-${Stage}-requests
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: flat_id, AttributeType: S }
+        - { AttributeName: request_id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: flat_id, KeyType: HASH }
+        - { AttributeName: request_id, KeyType: RANGE }
+
+  PlansTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub gridguard-${Stage}-plans
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: flat_id, AttributeType: S }
+        - { AttributeName: plan_key, AttributeType: S }   # "{version:08d}#{start}" (Plan.sort_key)
+      KeySchema:
+        - { AttributeName: flat_id, KeyType: HASH }
+        - { AttributeName: plan_key, KeyType: RANGE }
+
+  MetricsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub gridguard-${Stage}-metrics
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: scenario_id, AttributeType: S }
+        - { AttributeName: mode, AttributeType: S }
+      KeySchema:
+        - { AttributeName: scenario_id, KeyType: HASH }
+        - { AttributeName: mode, KeyType: RANGE }
+
+  # Fault alerts (team decision 2026-12-17). sk "OPEN" = active alert for the flat (max one);
+  # resolved alerts are re-keyed by opened_at and expire after 30 days.
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub gridguard-${Stage}-alerts
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: flat_id, AttributeType: S }
+        - { AttributeName: alert_key, AttributeType: S }
+      KeySchema:
+        - { AttributeName: flat_id, KeyType: HASH }
+        - { AttributeName: alert_key, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expires_at, Enabled: true }
+
+  # ---------------- Shared code layer ----------------
+  SharedLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub gridguard-${Stage}-shared
+      ContentUri: ../shared/
+      CompatibleRuntimes: [python3.11]
+      CompatibleArchitectures: [arm64]
+    Metadata:
+      BuildMethod: python3.11
+      BuildArchitecture: arm64
+
+  # ---------------- INGEST: IoT Core → Lambda → DynamoDB ----------------
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub gridguard-${Stage}-ingest
+      CodeUri: ../backend/ingest/
+      Handler: ingest_handler.handler
+      Layers: [!Ref SharedLayer]
+      Environment:
+        Variables:
+          TABLE_TELEMETRY: !Ref TelemetryTable
+          TABLE_DEVICES: !Ref DevicesTable
+          TABLE_REQUESTS: !Ref RequestsTable
+          TABLE_ALERTS: !Ref AlertsTable
+          LOSS_FACTOR: "1.25"
+          TELEMETRY_TTL_DAYS: !Ref TelemetryTtlDays
+          DEFAULT_INLET_C: "12"
+          DEFAULT_TARGET_C: "55"
+      # Least privilege: exactly the calls ingest_handler.py makes. Nothing else.
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:PutItem]
+              Resource: !GetAtt TelemetryTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem]
+              Resource: !GetAtt DevicesTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Query]
+              Resource: !GetAtt RequestsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+              Resource: !GetAtt AlertsTable.Arn
+
+  IngestLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/gridguard-${Stage}-ingest
+      RetentionInDays: 7
+
+  TelemetryTopicRule:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      RuleName: !Sub gridguard_${Stage}_telemetry
+      TopicRulePayload:
+        AwsIotSqlVersion: "2016-03-23"
+        Sql: "SELECT *, topic(3) AS topic_flat_id FROM 'gridguard/telemetry/+'"
+        RuleDisabled: false
+        Actions:
+          - Lambda: { FunctionArn: !GetAtt IngestFunction.Arn }
+
+  IngestInvokeFromIot:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref IngestFunction
+      Principal: iot.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !GetAtt TelemetryTopicRule.Arn
+
+  # Simulator MQTT client policy (attach to the simulator's X.509 certificate).
+  # Least privilege: only gridguard-sim-* client IDs, only GridGuard topics.
+  SimulatorIotPolicy:
+    Type: AWS::IoT::Policy
+    Properties:
+      PolicyName: !Sub gridguard-${Stage}-simulator
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: iot:Connect
+            Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:client/gridguard-sim-*
+          - Effect: Allow
+            Action: iot:Publish
+            Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/telemetry/*
+          - Effect: Allow
+            Action: iot:Subscribe
+            Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/gridguard/cmd/*
+          - Effect: Allow
+            Action: iot:Receive
+            Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/cmd/*
+
+  SimulatorThing:
+    Type: AWS::IoT::Thing
+    Properties:
+      ThingName: !Sub gridguard-${Stage}-simulator
+
+  # ---------------- Budget alert (playbook slide 09) ----------------
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudgetEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub gridguard-${Stage}-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+
+Outputs:
+  IngestFunctionName: { Value: !Ref IngestFunction }
+  TelemetryTopicRuleName: { Value: !Ref TelemetryTopicRule }
+  SimulatorPolicyName: { Value: !Ref SimulatorIotPolicy }
+  SimulatorThingName: { Value: !Ref SimulatorThing }
+  DevicesTableName: { Value: !Ref DevicesTable }
+  TelemetryTableName: { Value: !Ref TelemetryTable }
+  RequestsTableName: { Value: !Ref RequestsTable }
+  PlansTableName: { Value: !Ref PlansTable }
+  MetricsTableName: { Value: !Ref MetricsTable }
+  AlertsTableName: { Value: !Ref AlertsTable }

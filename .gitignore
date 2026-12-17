@@ -1,0 +1,50 @@
+# ---- Secrets & credentials (NEVER commit) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+.aws/
+credentials
+aws-credentials*
+*credentials*.json
+*.private.json
+certs/
+samconfig.local.toml
+
+# ---- Data / generated outputs ----
+*.csv
+results/
+*.log
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# ---- Node / frontend ----
+node_modules/
+dist/
+build/
+.amplify/
+amplify_outputs.json
+aws-exports.js
+
+# ---- AWS SAM / CDK build artifacts ----
+.aws-sam/
+cdk.out/
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
