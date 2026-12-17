@@ -14,7 +14,7 @@
 
 ## Feature tracker (work feature by feature, not person by person)
 Whoever is on slot takes the **first feature that is not ✅**, finishes it (code → AWS → acceptance check), ticks it, commits, pushes (diff shown to Shanvi first) and writes a Handoff Log line.
-Legend: **Code** = built + pytest green locally · **AWS** = running in account 651943402297 · **Accept** = playbook slide 15 check passed on AWS.
+Legend: **Code** = built + pytest green locally · **AWS** = running in our AWS account (us-east-1) · **Accept** = playbook slide 15 check passed on AWS.
 Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:00**. P0 freeze: **Dec 19, midnight**.
 
 | # | Feature | Code | AWS | Accept | What "done" means |
