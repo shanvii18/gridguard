@@ -18,8 +18,27 @@ function Clock() {
   return <span className="clock" aria-label={`Time in India ${t}`}>{d} · <b>{t}</b> IST</span>
 }
 
+const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
+
+/** Admin-only switch: the control room, or any flat exactly as its resident sees it (for reviews and the demo). */
+function ViewSwitch({ view, setView, flat, setFlat }) {
+  return (
+    <div className="view-switch" role="group" aria-label="Choose view">
+      <button type="button" className="chip" aria-pressed={view === 'admin'} onClick={() => setView('admin')}>Control room</button>
+      <button type="button" className="chip" aria-pressed={view === 'resident'} onClick={() => setView('resident')}>Resident view</button>
+      {view === 'resident' && (
+        <select className="flat-select" value={flat} onChange={(e) => setFlat(e.target.value)} aria-label="Flat to view">
+          {FLATS.map((f) => <option key={f} value={f}>{f}</option>)}
+        </select>
+      )}
+    </div>
+  )
+}
+
 export default function App() {
   const [session, setSession] = useState(undefined) // undefined = loading
+  const [view, setView] = useState('admin')          // admin only: 'admin' | 'resident'
+  const [asFlat, setAsFlat] = useState('F07')
 
   useEffect(() => {
     currentSession().then(setSession)
@@ -27,6 +46,7 @@ export default function App() {
 
   async function onLogout() {
     await logout()
+    setView('admin')
     setSession(null)
   }
 
@@ -44,6 +64,7 @@ export default function App() {
         </div>
         <div className="right">
           <Clock />
+          {session?.role === 'admin' && <ViewSwitch view={view} setView={setView} flat={asFlat} setFlat={setAsFlat} />}
           {session && (
             <>
               <span className="chip-role">
@@ -59,6 +80,11 @@ export default function App() {
         <main><p className="muted">Loading…</p></main>
       ) : !session ? (
         <AuthScreen onSignedIn={setSession} />
+      ) : session.role === 'admin' && view === 'resident' ? (
+        <>
+          <div className="preview-note" role="status">Admin preview · flat <b className="mono">{asFlat}</b> exactly as its resident sees it. Changes here are real for that flat.</div>
+          <ResidentView key={asFlat} flatId={asFlat} />
+        </>
       ) : session.role === 'admin' ? (
         <AdminView />
       ) : session.role === 'resident' && session.flatId ? (

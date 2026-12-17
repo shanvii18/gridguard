@@ -96,6 +96,18 @@ h2 { font-size: 15px; }
   display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
   border: 1px solid var(--line-2); font: 500 12px var(--mono); color: var(--text-2); background: var(--ink-1);
 }
+/* admin-only view switch + preview note + demo quick-enter */
+.view-switch { display: flex; align-items: center; gap: 6px; }
+.view-switch .chip { padding: 6px 12px; font-size: 12px; }
+.view-switch .flat-select { width: auto; padding: 5px 8px; font: 500 12px var(--mono); border-radius: 999px; }
+.preview-note {
+  margin: 16px clamp(16px, 3vw, 36px) 0; padding: 10px 14px; border-radius: 10px; font-size: 13px; color: var(--text-2);
+  border: 1px dashed rgba(255,173,59,.45); background: rgba(255,173,59,.06);
+}
+.preview-note b { color: var(--heat); }
+.quick-enter { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.quick-enter .row { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) { .clock { display: none; } .topbar .right { flex-wrap: wrap; justify-content: flex-end; gap: 8px; } }
 .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 10px var(--good); animation: pulse 2s infinite; }
 
 main { padding: clamp(16px, 3vw, 36px); max-width: 1440px; margin: 0 auto; display: grid; gap: 20px; }

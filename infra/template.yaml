@@ -309,8 +309,10 @@ Resources:
     Type: AWS::Cognito::UserPool
     Properties:
       UserPoolName: !Sub gridguard-${Stage}-users
-      # Decision D5: residents sign up themselves (email + password + requested flat), verify their email,
-      # then an admin approves and assigns custom:flat_id. Unapproved users have no group → no data access.
+      # Decision D5 (revised): residents sign up themselves (email + password + flat), verify their email,
+      # and the Post Confirmation trigger makes them a resident of that flat at once. No group → no data access.
+      LambdaConfig:
+        PostConfirmation: !GetAtt OnboardingFunction.Arn
       AdminCreateUserConfig: { AllowAdminCreateUserOnly: false }
       UsernameAttributes: [email]
       AutoVerifiedAttributes: [email]
@@ -322,11 +324,11 @@ Resources:
           AttributeDataType: String
           Mutable: true
           Required: true
-        - Name: flat_id                  # set by an admin only (client cannot write it)
+        - Name: flat_id                  # set by the onboarding trigger or an admin (client cannot write it)
           AttributeDataType: String
           Mutable: true
           StringAttributeConstraints: { MinLength: "3", MaxLength: "3" }
-        - Name: requested_flat           # what the resident typed at sign-up; admin confirms it
+        - Name: requested_flat           # the flat the resident chose at sign-up
           AttributeDataType: String
           Mutable: true
           StringAttributeConstraints: { MinLength: "1", MaxLength: "8" }
@@ -335,7 +337,39 @@ Resources:
       VerificationMessageTemplate:
         DefaultEmailOption: CONFIRM_WITH_CODE
         EmailSubject: Your GridGuard verification code
-        EmailMessage: "Your GridGuard verification code is {####}. After you verify, the building admin confirms your flat."
+        EmailMessage: "Your GridGuard verification code is {####}."
+
+  # Post Confirmation trigger: requested flat → custom:flat_id + group "resident" (never admin).
+  OnboardingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub gridguard-${Stage}-onboarding
+      CodeUri: ../backend/onboarding/
+      Handler: post_confirmation.handler
+      Layers: [!Ref SharedLayer]
+      Timeout: 5
+      MemorySize: 128
+      # Least privilege: the two calls post_confirmation.py makes. The pool ARN can't be referenced here
+      # (the pool references this function), so it is scoped to this account's user pools in this region.
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminUpdateUserAttributes, cognito-idp:AdminAddUserToGroup]
+              Resource: !Sub arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*
+
+  OnboardingInvokeFromCognito:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref OnboardingFunction
+      Action: lambda:InvokeFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt UserPool.Arn
+
+  OnboardingLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/gridguard-${Stage}-onboarding
+      RetentionInDays: 7
 
   UserPoolClient:
     Type: AWS::Cognito::UserPoolClient

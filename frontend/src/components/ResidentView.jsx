@@ -140,7 +140,7 @@ function Hero({ data }) {
   )
 }
 
-function Controls({ data, onChanged }) {
+function Controls({ data, onChanged, flatId }) {
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
@@ -154,7 +154,7 @@ function Controls({ data, onChanged }) {
     try {
       const ready = new Date(Date.now() + (Math.ceil(est.minutes) + 6) * 60000)
       ready.setSeconds(0, 0)
-      await api.createRequest({ ready_by: toUtcIso(ready), target_c: est.target_c, repeat_days: [] })
+      await api.createRequest({ ready_by: toUtcIso(ready), target_c: est.target_c, repeat_days: [], ...(flatId ? { flat_id: flatId } : {}) })
       setMsg(`Asked for hot water by ${fmtTime(toUtcIso(ready))}. It starts now if the building has room; otherwise you'll see the earliest time above.`)
       setTimeout(onChanged, 1200)
     } catch (e) {
@@ -169,7 +169,7 @@ function Controls({ data, onChanged }) {
     setErr('')
     setMsg('')
     try {
-      await api.setMode(managed ? 'opt_out' : 'managed')
+      await api.setMode(managed ? 'opt_out' : 'managed', flatId)
       setMsg(managed ? 'Opted out. Your geyser now follows its own timer.' : 'Welcome back. GridGuard is planning your next heat-up.')
       onChanged()
     } catch (e) {
@@ -238,7 +238,7 @@ function Calculator({ est, tariff }) {
   )
 }
 
-function RequestForm({ onCreated, disabled }) {
+function RequestForm({ onCreated, disabled, flatId }) {
   const [time, setTime] = useState('07:30')
   const [preset, setPreset] = useState('weekdays')
   const [days, setDays] = useState(PRESETS.weekdays.days)
@@ -262,7 +262,7 @@ function RequestForm({ onCreated, disabled }) {
     setMsg('')
     try {
       const ready_by = nextIstOccurrence(time)
-      await api.createRequest({ ready_by, target_c: Number(target), repeat_days: days })
+      await api.createRequest({ ready_by, target_c: Number(target), repeat_days: days, ...(flatId ? { flat_id: flatId } : {}) })
       setMsg(`Saved. Hot water by ${time} IST from ${fmtDate(ready_by)}.`)
       onCreated()
     } catch (err) {
@@ -301,8 +301,9 @@ function RequestForm({ onCreated, disabled }) {
   )
 }
 
-export default function ResidentView({ name }) {
-  const { data, error, loading, refresh } = usePoll(() => api.myPlan(), 12000)
+/** `flatId` is set only when the building admin previews a flat ("View as resident"); residents use their own. */
+export default function ResidentView({ name, flatId }) {
+  const { data, error, loading, refresh } = usePoll(() => api.myPlan(flatId), 12000)
   const { data: metrics } = usePoll(() => api.metrics(false), 30000)
   const tariff = metrics?.limits?.tariff_inr_per_kwh
 
@@ -320,9 +321,9 @@ export default function ResidentView({ name }) {
       {data && (
         <>
           <Hero data={data} />
-          <Controls data={data} onChanged={refresh} />
+          <Controls data={data} onChanged={refresh} flatId={flatId} />
           <div className="grid-2">
-            <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} />
+            <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} flatId={flatId} />
             <div className="stack">
               <section className="panel">
                 <div className="eyebrow">Recurring routine</div>

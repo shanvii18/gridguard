@@ -97,7 +97,8 @@ export async function confirmRegistration(email, code) {
   email = email.trim().toLowerCase()
   if (MOCK) {
     if (code !== '123456') throw new Error('That code is not right. In demo mode the code is 123456.')
-    mockUsers[email].unconfirmed = false
+    // Same as the Cognito Post Confirmation trigger: the chosen flat is assigned at once (D5, revised).
+    Object.assign(mockUsers[email], { unconfirmed: false, role: 'resident', flatId: mockUsers[email].requestedFlat })
     return delay(true)
   }
   await confirmSignUp({ username: email, confirmationCode: code.trim() })

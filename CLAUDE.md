@@ -32,7 +32,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | 8 | Impact metrics (peak, min above limit, on-time, kWh, cost) | ✅ | ⬜ | ⬜ | same as 6, with ₹ at the scenario tariff |
 | 12 | Privacy + 100-morning benchmark | ✅ | ⬜ | ⬜ | resident token can't read another flat (403); 100 mornings uploaded |
 | 7 | Heating calculator (editable) | ✅ | ⬜ | ⬜ | on the live site |
-| L | Login + onboarding (D5) | ✅ | ⬜ | ⬜ | sign up → code → admin approves → resident view |
+| L | Login + onboarding (D5, revised) | ✅ | ⬜ | ⬜ | sign up → code → straight into own flat's resident view; admin can switch to "Resident view" of any flat |
 | 11 | Bedrock report + template fallback | ✅ | ⬜ | ⬜ | template works now; Bedrock only if the support case unblocks it (optional) |
 | H | Amplify Hosting live link (no DEMO banner) | ✅ | ⬜ | ⬜ | `main.<id>.amplifyapp.com` shows live data |
 | V | Video ≤ 2:55 (script below) | ⬜ | — | ⬜ | unlisted YouTube link opens signed-out |
@@ -129,6 +129,7 @@ Packages (`requirements-dev.txt`): `pytest` (tests), `boto3` (AWS SDK), `awsiots
 - Full first-deploy steps: [docs/aws-keys-checklist.md](docs/aws-keys-checklist.md).
 
 ### Change log (newest first; record every new requirement here)
+- 2026-12-17 (Shanvi): no new installs. New Lambda `gridguard-dev-onboarding` (Cognito Post Confirmation trigger, 128 MB) needs a `sam deploy`. Root `package.json` is only a hosting shim for Amplify (builds `frontend/`).
 - 2026-12-17 (Shanvi): no new installs. Frontend loads fonts (Instrument Serif, Geist, Geist Mono) from Google Fonts at runtime (OFL licence, credited in `frontend/README.md`). Benchmark: `.venv/Scripts/python simulator/benchmark.py` (≈15 s, writes gitignored `results/`).
 - 2026-12-17 (Shanvi): frontend Node deps (`cd frontend && npm ci`): react 19, recharts 3, aws-amplify 6, vite 8. New env var `VITE_USE_MOCK` in `.env.example`.
 - 2026-12-17 (Shanvi): AWS CLI 2.44.2 + SAM CLI 1.175.0 installed and verified on Shanvi's machine; `sam validate --lint` and `sam build` pass.
@@ -182,6 +183,7 @@ simulator/                Manas: model.py (physics + 3 modes), benchmark.py (100
 backend/ingest/           Shanvi: ingest Lambda (telemetry + building load → DynamoDB, fault alerts, replan trigger)
 backend/scheduler/        Shanvi: scheduler Lambda wiring (versioning, plans, IoT commands)
 backend/api/              Shanvi: API Lambda, metrics view, Bedrock report (unit-aware number validation)
+backend/onboarding/       Cognito Post Confirmation trigger (D5 revised: auto-assign the chosen flat)
 frontend/                 Shanvi: React + Vite resident/admin UI (Amplify Hosting via amplify.yml)
 infra/                    SAM template (everything) + deployer IAM policy
 scripts/                  seed_devices.py (fleet → DynamoDB), upload_metrics.py (benchmark → DynamoDB)
@@ -217,7 +219,12 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 **D4: Bedrock report validation is unit-aware.**
 - A number followed by %, kW, kWh, min or INR must match a fact with that unit. Words such as "save", "bill" or "money" are rejected unless a tariff is configured. Reason: a test showed "saved 40%" passing a numbers-only check because 40 happened to be the average kWh. Covered by `tests/test_api.py`.
 
-**D5: Residents sign up themselves; an admin approves and assigns the flat.**
+**D5 (revised Dec 17 by Shanvi): residents sign up themselves and get their flat at once; no approval step.**
+- Why: the approval step slowed reviews and the demo video. Now: sign up (name, email, flat, password) → email code → Cognito Post Confirmation trigger (`backend/onboarding/post_confirmation.py`) sets `custom:flat_id` = chosen flat and adds group `resident` → resident view. Never admin. Several accounts may share a flat (family members).
+- Trade-off (accepted): anyone who signs up can claim a flat. Privacy still holds: a resident only ever sees their own flat. An invalid flat or a trigger error leaves the account on "waiting for approval" for the admin, so sign-up is never blocked.
+- Admins have a header switch **Control room ↔ Resident view (F01–F50)** that shows any flat exactly as its resident sees it (uses the existing admin `?flat_id=` / `flat_id` API parameters). Demo mode adds "Enter as building admin / resident" buttons.
+- The first admin is still created from AWS (Cognito group `admin`); sign-up can never make an admin.
+- Original D5 text (kept for history):
 - Sign-in screen asks in residents' words: "Already living here and have a login?" → Sign in, or "Just moved in?" → Create account (name, email, flat number, password; email code). Every password field has a show/hide (eye) button; "Forgot password" uses Cognito's email reset.
 - Cognito: `UsernameAttributes: [email]`, self sign-up on, `custom:requested_flat` writable by the user, `custom:flat_id` **not** writable by users. A new account has no group → no data access ("waiting for approval" screen) until an admin approves via `POST /residents` (sets `custom:flat_id` + group `resident`).
 - **Passwords are never readable by anyone**, developers included (Cognito stores only a hash). Admins/developers can see name, email, flat, status, dates, and can trigger a reset. That is the safe way to "access sign-in info" without a breach risk.

@@ -88,7 +88,7 @@ export default function AuthScreen({ onSignedIn }) {
     e.preventDefault()
     run(async () => {
       await confirmRegistration(email, code)
-      const res = await login(email, password)   // straight in: the app shows "waiting for approval"
+      const res = await login(email, password)   // straight into the resident view of the chosen flat
       if (res.session) onSignedIn(res.session)
       else go('signin')
     })
@@ -154,10 +154,19 @@ export default function AuthScreen({ onSignedIn }) {
             </button>
             <button className="choice" onClick={() => go('signup')}>
               <span className="ic" style={{ color: 'var(--cold)' }}><DoorIn /></span>
-              <span><div className="t1">I'm new here / just moved in</div><div className="t2">Create your account. The building admin confirms your flat.</div></span>
+              <span><div className="t1">I'm new here / just moved in</div><div className="t2">Create your account and go straight to your flat</div></span>
               <span className="arrow">→</span>
             </button>
-            {MOCK && <p className="footnote">Demo mode: admin@gridguard.demo / Admin12345 · asha@gridguard.demo / Resident123 · verification code 123456.</p>}
+            {MOCK && (
+              <div className="quick-enter">
+                <div className="eyebrow">Demo mode · try it without an account</div>
+                <div className="row">
+                  <button type="button" className="btn ghost" onClick={() => run(async () => onSignedIn((await login('admin@gridguard.demo', 'Admin12345')).session))}>Enter as building admin</button>
+                  <button type="button" className="btn ghost" onClick={() => run(async () => onSignedIn((await login('asha@gridguard.demo', 'Resident123')).session))}>Enter as resident (F07)</button>
+                </div>
+                <p className="footnote">Verification code in demo mode: 123456.</p>
+              </div>
+            )}
           </>
         )}
 
