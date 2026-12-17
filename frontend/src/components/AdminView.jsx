@@ -127,7 +127,7 @@ function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
   )
   const live = data && (Date.now() - lastSeenMs(data)) / 1000 <= LIVE_SECONDS
   return (
-    <section className="kpi demo-controls" style={{ padding: 16 }}>
+    <section className="kpi demo-controls" style={{ padding: 16 }} data-tour="demo">
       <div className="panel-head" style={{ marginBottom: 12 }}>
         <div className="eyebrow">Demo only · try what GridGuard does</div>
         <LiveBadge data={data} offline={offline} />
@@ -214,7 +214,7 @@ export default function AdminView() {
           </div>
           {table ? <TwinTable twin={twin} /> : (
             <>
-              <div style={{ position: 'relative' }}>
+              <div style={{ position: 'relative' }} data-tour="tower">
                 <Tower twin={twin} totalKw={total} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} selected={flat} onSelect={setFlat}
                   pumpKw={building?.pump_kw ?? 0} offline={offline} sweepKey={pulse.key} flash={pulse.flats} />
                 {toast && <div className="tower-toast" role="status" key={pulse.key}>↻ {toast}</div>}
@@ -224,7 +224,7 @@ export default function AdminView() {
           )}
         </div>
         <div className="hero-side">
-          <div>
+          <div data-tour="load">
             <div className="eyebrow">{stale ? `Last building reading · ${fmtTime(new Date(seenMs).toISOString())} IST` : 'Building load now'}</div>
             <div className="bignum" style={{ marginTop: 10 }}>
               <span className="v num" style={{ color: over ? '#ff8a95' : undefined }}>{total ?? '–'}</span>
@@ -271,7 +271,7 @@ export default function AdminView() {
         </div>
       </div>
 
-      <Comparison benchmark={data.benchmark} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} tariff={limits.tariff_inr_per_kwh} />
+      <div data-tour="comparison"><Comparison benchmark={data.benchmark} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} tariff={limits.tariff_inr_per_kwh} /></div>
       <p className="footnote">Simulated building of 50 flats with virtual geysers. Building figures are planning assumptions, not measured site data.</p>
     </main>
   )

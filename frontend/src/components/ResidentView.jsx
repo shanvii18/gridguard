@@ -120,7 +120,7 @@ function Hero({ data }) {
   const ready = plan?.infeasible ? plan.eta : next?.ready_by || plan?.ready_at
 
   return (
-    <section className="r-hero">
+    <section className="r-hero" data-tour="hero">
       <div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <div className="eyebrow">Flat {data.flat_id} · {data.device.tank_l} L · {data.device.rated_kw} kW geyser</div>
@@ -204,14 +204,14 @@ function Controls({ data, onChanged, flatId }) {
   return (
     <section className="panel">
       <div style={{ display: 'grid', gap: 22 }}>
-        <div>
+        <div data-tour="heat-now">
           <div className="eyebrow">Need it sooner?</div>
           <h2 style={{ marginTop: 6 }}>Heat now</h2>
           <p className="muted small" style={{ margin: '6px 0 12px' }}>Starts straight away if the building has spare power. If not, you see the earliest time it can start. It never overloads the building.</p>
           <button className="btn primary" onClick={heatNow} disabled={!!busy || !managed}><Bolt style={{ width: 16 }} />{busy === 'heat' ? 'Asking…' : `Heat now (~${Math.round(est.minutes)} min)`}</button>
           {!managed && <p className="small muted" style={{ marginTop: 8 }}>Switch GridGuard on to use Heat now.</p>}
         </div>
-        <div>
+        <div data-tour="opt-switch">
           <div className="eyebrow">Your choice</div>
           <h2 style={{ marginTop: 6 }}>GridGuard scheduling</h2>
           <p className="muted small" style={{ margin: '6px 0 12px' }}>On: GridGuard picks a safe time to heat your water, and it is still hot when you need it. Off: your geyser uses its own timer. You can change this any time.</p>
@@ -296,7 +296,7 @@ function RequestForm({ onCreated, disabled, flatId }) {
   }
 
   return (
-    <section className="panel">
+    <section className="panel" data-tour="request-form">
       <div className="eyebrow">Smart pre-heat</div>
       <h2 style={{ marginTop: 6 }}>When do you need hot water?</h2>
       <p className="muted small" style={{ marginTop: 4 }}>You choose when you need it. GridGuard switches your geyser on at the right time, so your water is hot and the building never overloads.</p>

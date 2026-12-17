@@ -6,6 +6,7 @@ import Pending from './components/Pending'
 import ResidentView from './components/ResidentView'
 import AdminView from './components/AdminView'
 import { Logo } from './components/icons'
+import Tour, { tourSeen } from './components/Tour'
 
 function Clock() {
   const [now, setNow] = useState(() => new Date())
@@ -23,7 +24,7 @@ const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2,
 /** Admin-only switch: the control room, or any flat exactly as its resident sees it (for reviews and the demo). */
 function ViewSwitch({ view, setView, flat, setFlat }) {
   return (
-    <div className="view-switch" role="group" aria-label="Choose view">
+    <div className="view-switch" role="group" aria-label="Choose view" data-tour="view-switch">
       <button type="button" className="chip" aria-pressed={view === 'admin'} onClick={() => setView('admin')}>Control room</button>
       <button type="button" className="chip" aria-pressed={view === 'resident'} onClick={() => setView('resident')}>Resident view</button>
       {view === 'resident' && (
@@ -39,6 +40,11 @@ export default function App() {
   const [session, setSession] = useState(undefined) // undefined = loading
   const [view, setView] = useState('admin')          // admin only: 'admin' | 'resident'
   const [asFlat, setAsFlat] = useState('F07')
+  const [tourOpen, setTourOpen] = useState(false)
+  // Which guide fits the screen on show: the control room, or a resident page (also an admin's preview of one).
+  const tourKind = session?.role === 'admin' ? (view === 'admin' ? 'admin' : 'resident')
+    : session?.role === 'resident' && session.flatId ? 'resident' : null
+  useEffect(() => { if (tourKind && !tourSeen(tourKind)) setTourOpen(true) }, [tourKind])
 
   useEffect(() => {
     currentSession().then(setSession)
@@ -71,6 +77,7 @@ export default function App() {
                 <span className="live-dot" aria-hidden="true" />
                 {session.role === 'admin' ? 'Building admin' : session.role === 'resident' ? `Flat ${session.flatId}` : 'Awaiting approval'}
               </span>
+              {tourKind && <button className="btn ghost help-btn" onClick={() => setTourOpen(true)} aria-label="Show the guide" title="Show the guide">?</button>}
               <button className="btn ghost" onClick={onLogout}>Sign out</button>
             </>
           )}
@@ -92,6 +99,7 @@ export default function App() {
       ) : (
         <Pending session={session} onApproved={setSession} />
       )}
+      {tourOpen && tourKind && <Tour key={tourKind} kind={tourKind} onClose={() => setTourOpen(false)} />}
     </>
   )
 }
