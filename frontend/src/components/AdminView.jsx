@@ -196,6 +196,8 @@ export default function AdminView() {
   const optedOut = twin.filter((t) => t.mode === 'opt_out').length
   const over = total != null && total > limits.planning_budget_kw
   const offline = cloudOff && (Date.now() - lastSeenMs(data)) / 1000 > 40
+  const seenMs = lastSeenMs(data)
+  const stale = seenMs > 0 && (Date.now() - seenMs) / 1000 > LIVE_SECONDS   // numbers below are the last reading, not now
 
   return (
     <main>
@@ -219,7 +221,7 @@ export default function AdminView() {
         </div>
         <div className="hero-side">
           <div>
-            <div className="eyebrow">Building load now</div>
+            <div className="eyebrow">{stale ? `Last building reading · ${fmtTime(new Date(seenMs).toISOString())} IST` : 'Building load now'}</div>
             <div className="bignum" style={{ marginTop: 10 }}>
               <span className="v num" style={{ color: over ? '#ff8a95' : undefined }}>{total ?? '–'}</span>
               <span className="u">kW</span>

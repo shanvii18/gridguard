@@ -50,7 +50,9 @@ def bucket_start(ts: str, minutes: int = 5) -> datetime:
 
 def load_trace(flat_rows: dict[str, list[dict[str, Any]]], building_rows: list[dict[str, Any]],
                since: datetime, until: datetime, minutes: int = 5) -> list[dict[str, Any]]:
-    """Building load per 5-min bucket: sum of each flat's latest kW in the bucket + base/pump/other."""
+    """Building load per 5-min bucket: sum of each flat's latest kW in the bucket + base/pump/other.
+    A bucket without a building reading has no total: carrying the last base load forward while the geysers
+    count as 0 would show a load nobody measured (e.g. after the simulator stops: base only, "46 kW spare")."""
     def latest_per_bucket(rows):
         best: dict[datetime, dict[str, Any]] = {}
         for r in rows:
@@ -66,10 +68,8 @@ def load_trace(flat_rows: dict[str, list[dict[str, Any]]], building_rows: list[d
     bld = latest_per_bucket(building_rows)
 
     out, t = [], bucket_start(since.strftime("%Y-%m-%dT%H:%M:%SZ"), minutes)
-    last_b = None
     while t <= until:
-        if t in bld:
-            last_b = bld[t]
+        last_b = bld.get(t)   # measured in this bucket only; the simulator sends every 20 s while it runs
         base = float(last_b["base_kw"]) if last_b else None
         pump = float(last_b["pump_kw"]) if last_b else None
         other = float(last_b["other_kw"]) if last_b else None

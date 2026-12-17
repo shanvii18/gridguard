@@ -109,6 +109,16 @@ def test_my_plan_infeasible_shows_eta(env):
     assert plan["infeasible"] and plan["eta"] == "2026-12-18T03:00:00Z"
 
 
+def test_load_trace_never_invents_load_after_simulator_stops():
+    # 17 geysers + base measured in the 00:25 bucket; the simulator stops at 00:29 → nothing in the 00:30 bucket
+    since, until = datetime(2026, 12, 18, 0, 25, tzinfo=timezone.utc), datetime(2026, 12, 18, 0, 32, tzinfo=timezone.utc)
+    flats = {f"F{i:02d}": [{"timestamp": "2026-12-18T00:29:00Z", "kw": 2.0}] for i in range(1, 18)}
+    building = [{"timestamp": "2026-12-18T00:29:00Z", "base_kw": 21.5, "pump_kw": 0.0, "other_kw": 0.0}]
+    first, last = mv.load_trace(flats, building, since, until)
+    assert first["total_kw"] == 55.5 and first["geysers_kw"] == 34.0
+    assert last["t"] == "2026-12-18T00:30:00Z" and last["total_kw"] is None and last["base_kw"] is None
+
+
 # ---- GET /metrics ----
 def _seed_metrics(t):
     for i in range(4):
