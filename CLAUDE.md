@@ -31,7 +31,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | 9 | Offline & opt-in & capacity-aware override | ✅ | ◐ | ◐ | disconnect → cached plan runs; reconnect → replan; opt-out/in works; Heat now respects budget |
 | 6 | Live comparison (3 modes) | ✅ | ✅ | ✅ | benchmark uploaded; admin chart shows 3 modes |
 | 8 | Impact metrics (peak, min above limit, on-time, kWh, cost) | ✅ | ✅ | ✅ | same as 6, with ₹ at the scenario tariff |
-| 12 | Privacy + 100-morning benchmark | ✅ | ✅ | ◐ | resident token can't read another flat (403); 100 mornings uploaded |
+| 12 | Privacy + 100-morning benchmark | ✅ | ✅ | ✅ | resident token can't read another flat (403); 100 mornings uploaded |
 | 7 | Heating calculator (editable) | ✅ | ✅ | ✅ | on the live site |
 | L | Login + onboarding (D5, revised) | ✅ | ✅ | ✅ | sign up → code → straight into own flat's resident view; admin can switch to "Resident view" of any flat |
 | 11 | Bedrock report + template fallback | ✅ | ✅ | ◐ | template works now; Bedrock only if the support case unblocks it (optional) |
@@ -255,6 +255,29 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
+### 2026-12-18 01:05 IST — Manas (night) → Shanvi  ← NEWEST, READ FIRST
+**Everything is on GitHub `main` (one branch now). The entry below this one says "nothing deployed / nothing run on AWS": that was true only for its first hours. This entry replaces it.**
+- **Passed on AWS (live site + read-only DynamoDB/CloudWatch checks):**
+  - Live run 1 (22:19–22:29 IST, `seed_morning.py` 30 requests): every cmd accepted, 20 geysers at ≈62 kW, never above 68 → **1 AWS**. Pump ON/OFF → `building_load_change` replans in seconds, load 58–59 kW → **3**. Disconnect → cached plans kept running (18 geysers, 57.5 kW); Reconnect → `resent=30` → **9 offline part**.
+  - `benchmark.py` + `upload_metrics.py`: 300 rows in `gridguard-dev-metrics`; admin chart shows 3 modes with ₹ → **6, 8**. D1 false alarms 0; detection 8.3 min (15 L) / 13.5 min (25 L).
+  - UI request on F07 (ready 01:10) → plan v3 + cmd in ≈3 s → **1 Accept**. The form's default "Weekdays" stored a Mon–Fri 01:10 routine planned for the next IST weekday → **2**. Calculator 25 L 12→55 °C 2 kW = 46.9 min, 1.56 kWh, ₹12.5 → **7**.
+  - Sign-up with a second email for F12 → code → straight into the F12 resident view (`GRIDGUARD_ONBOARD … -> resident of F12`) → **L**. The resident sees only "Flat F12", no admin switch.
+  - Privacy: `aws lambda invoke` on the API with resident F01 claims → 403 for F02, 200 own flat, aggregates only on `/metrics` → **12**. (Not repeated with a raw ID token through API Gateway.)
+  - Live run 2 (00:49–00:59 IST): inject F07 → one OPEN alert in the admin view (1.241 > 1.219 kWh); Clear → resolved 00:52:31 → **10 Accept**.
+  - Template report on the site matches the benchmark (67.4 / 80.3 / 82.2 kW, 99.1 % on time, 0 open faults) → **11 AWS** (Bedrock itself not enabled).
+- **Failed:** `sam deploy` (changeset executed with Manas's OK) → `UPDATE_ROLLBACK_COMPLETE`: *"User: arn:aws:iam::651943402297:user/manas is not authorized to perform: iam:GetRole on resource: role gridguard-dev-IngestFunctionRole…"*. Rollback restored everything (all 4 Lambdas Active). `infra/policies/gridguard-dev-deployer.json` has `iam:GetRole`, but it is not attached to `manas`.
+- **Fixed (code + tests, pushed):**
+  - `52476ab` `simulator/run_live.py`: live messages were stamped ≈20 s in the future (alert `opened_at` after the log line). Clock now starts one update back. Test in `tests/test_run_live.py`.
+  - `119d60a` `backend/api/metrics_view.py` + `AdminView.jsx`: after the simulator stopped, the load chart carried the last building reading forward and the headline showed base load only ("21 kW, 46 kW spare" with 17 flats lit). Buckets without a reading now stay empty; the headline says "Last building reading · HH:MM IST". **Backend part not deployed.**
+  - `ccdf5c7` `backend/scheduler/scheduler_handler.py`: after opt-out → opt-in the device holds an empty cmd with the new `plan_version` while the stored plan has the old version, and the scheduler published nothing (`published=0`). It now re-issues the current plan under a new version (`reissued` in the log). 2 tests. **Not deployed** → F07 sits on empty cmd v5 until then.
+  - `c9ce0e7` `ResidentView.jsx`: a finished plan (all windows over, no request) showed "Hot water ready by 23:05 Thu" and "Heating now" from stale telemetry. Now "When do you need hot water? Your last heat-up finished at …"; state/"Heating now" only from telemetry younger than 60 s. Live on Amplify, checked on F12.
+  - `6b93ece` `ResidentsPanel.jsx`: text said sign-ups wait for approval (old D5); now matches D5 revised.
+- **AWS changes:** 30 one-off requests (expire by themselves); F07 Mon–Fri 01:10 routine + one Heat-now request (**the routine stays until someone removes it, ask before deleting**); F07 opted out and back in (managed, `plan_version` 5); 300 metrics rows; one new resident account (F12, Manas's second email). Two 10-min simulator runs (≈3,200 IoT messages, ≈$0.004). No simulator running.
+- **Open notes:** Heat now on F07 was accepted but produced no new plan (correct: the running 00:30–01:00 slot already covered it, building had 46 kW spare); "Heat now respects budget when full" is shown only by tests, not live. The resident tank shows 100 % / 55 °C after a finished plan; that is an assumption (telemetry has no tank temperature).
+- **Shanvi, next:** (1) attach `infra/policies/gridguard-dev-deployer.json` to IAM user `manas`, or run `cd infra && sam build && sam deploy` yourself (only code changes in api + scheduler + shared layer; the changeset also replaces the old layer version, which is normal). (2) After the deploy: Resident view F07 → opt out → opt in → plan comes back with a new version (`reissued` in the scheduler log) → tick **9 Accept**. (3) Feature 4 on AWS: an infeasible flat with an ETA (pump ON + many requests). (4) Decide on Bedrock for 11 (new service → needs your call). (5) Video V and writeup W.
+- **Tracker ticks changed tonight:** 1 AWS ✅ + Accept ✅ · 2 AWS ✅ + Accept ✅ · 3 Accept ✅ · 6 AWS ✅ + Accept ✅ · 7 AWS ✅ + Accept ✅ · 8 AWS ✅ + Accept ✅ · 10 AWS ✅ + Accept ✅ · 12 AWS ✅ + Accept ✅ · L AWS ✅ + Accept ✅ · H Accept ✅ · 11 AWS ✅, Accept ◐ · 9 AWS ◐ / Accept ◐ (unchanged, waiting for deploy) · 4 unchanged ◐.
+- **Tests:** 229 pytest pass; `vite build` passes.
+
 ### 2026-12-17 night IST — Manas (Day 1, night) → Shanvi
 - **Done (local only, nothing deployed, nothing run on AWS except `aws sts get-caller-identity`):**
   - Setup on Manas's machine: Python 3.11 `.venv`, SAM CLI 1.175.0, frontend `npm ci`, `.env` (IoT lines with `gridguard-sim-02` + public `VITE_*`). CLI logged in via `aws login` as IAM user `manas` in the shared account. 223 pytest pass.
