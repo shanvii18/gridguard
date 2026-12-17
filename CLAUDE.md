@@ -66,6 +66,8 @@ P1: predictive overload (heuristic label), urgent hot water (never bypass budget
 | AWS SAM CLI | 1.x | `winget install Amazon.SAM-CLI` | `brew install aws-sam-cli` | [SAM installer](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) | build/deploy `infra/template.yaml` |
 
 Restart the terminal after installing, then check with `aws --version` and `sam --version`.
+**Windows tip:** restart VS Code itself, not just the terminal, or Claude's shell won't find `aws`/`sam` (old PATH). Per-user AWS CLI path: `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2\`; SAM: `C:\Program Files\Amazon\AWSSAMCLI\bin\`. Optional: `SAM_CLI_TELEMETRY=0`.
+**Verify infra without keys:** `cd infra && sam validate --lint && sam build` (both must succeed).
 
 ### Python environment (repo root)
 ```bash
@@ -83,6 +85,7 @@ Packages (`requirements-dev.txt`): `pytest` (tests), `boto3` (AWS SDK), `awsiots
 - Full first-deploy steps: [docs/aws-keys-checklist.md](docs/aws-keys-checklist.md).
 
 ### Change log (newest first; record every new requirement here)
+- 2026-12-17 (Shanvi): AWS CLI 2.44.2 + SAM CLI 1.175.0 installed and verified on Shanvi's machine; `sam validate --lint` and `sam build` pass.
 - 2026-12-17 (Shanvi): initial list: Git, Python 3.11, Node 20+, AWS CLI v2, AWS SAM CLI; `requirements-dev.txt` (pytest, boto3, awsiotsdk); `.env` from `.env.example`; AWS profile `gridguard`.
 
 ## Data contract (slide 10, minimum fields, no extras)
