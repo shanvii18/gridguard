@@ -1,9 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  GridGuard (AWS Winter Hacks 2026) — Day 1 stack: INGEST pipeline
-  (IoT Core → ingest Lambda → DynamoDB) + data-contract tables + fault alerts + budget alert.
-  Day 2 adds: Scheduler Lambda, EventBridge, command path, API Gateway + Cognito.
+  GridGuard (AWS Winter Hacks 2026) — playbook slide 09, three pipelines:
+  INGEST  simulator → IoT Core → ingest Lambda (fault evaluation) → DynamoDB (telemetry + TTL, alerts)
+  PLAN    EventBridge / API / load change → scheduler Lambda → DynamoDB plans → IoT Core commands
+  VIEW    React + Amplify → API Gateway (Cognito JWT, throttled) → API Lambda → Amazon Bedrock report
 
 Parameters:
   Stage:
@@ -19,9 +20,26 @@ Parameters:
   TelemetryTtlDays:
     Type: Number
     Default: 7
+  BedrockModelId:
+    Type: String
+    Default: ""
+    Description: Bedrock model or inference-profile ID for the admin report. Empty = deterministic template only.
+  TariffInrPerKwh:
+    Type: String
+    Default: ""
+    Description: Optional tariff for labelled cost estimates (playbook - explicit scenario factor). Empty = no cost figures.
+  FrontendOrigin:
+    Type: String
+    Default: "*"
+    Description: CORS origin for the API, e.g. https://main.xxxx.amplifyapp.com (tighten after Amplify deploy).
+  SchedulerTickEnabled:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
 
 Conditions:
   HasBudgetEmail: !Not [!Equals [!Ref BudgetEmail, ""]]
+  TickOn: !Equals [!Ref SchedulerTickEnabled, "true"]
 
 Globals:
   Function:
@@ -136,12 +154,16 @@ Resources:
           TELEMETRY_TTL_DAYS: !Ref TelemetryTtlDays
           DEFAULT_INLET_C: "12"
           DEFAULT_TARGET_C: "55"
+          SCHEDULER_FUNCTION_NAME: !Sub gridguard-${Stage}-scheduler
       # Least privilege: exactly the calls ingest_handler.py makes. Nothing else.
       Policies:
         - Statement:
             - Effect: Allow
-              Action: [dynamodb:PutItem]
+              Action: [dynamodb:PutItem, dynamodb:Query]
               Resource: !GetAtt TelemetryTable.Arn
+            - Effect: Allow
+              Action: [lambda:InvokeFunction]
+              Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:gridguard-${Stage}-scheduler
             - Effect: Allow
               Action: [dynamodb:GetItem]
               Resource: !GetAtt DevicesTable.Arn
@@ -178,6 +200,26 @@ Resources:
       SourceAccount: !Ref AWS::AccountId
       SourceArn: !GetAtt TelemetryTopicRule.Arn
 
+  BuildingTopicRule:
+    Type: AWS::IoT::TopicRule
+    Properties:
+      RuleName: !Sub gridguard_${Stage}_building
+      TopicRulePayload:
+        AwsIotSqlVersion: "2016-03-23"
+        Sql: "SELECT *, 'building' AS topic_kind FROM 'gridguard/building'"
+        RuleDisabled: false
+        Actions:
+          - Lambda: { FunctionArn: !GetAtt IngestFunction.Arn }
+
+  IngestInvokeFromBuildingRule:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref IngestFunction
+      Principal: iot.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !GetAtt BuildingTopicRule.Arn
+
   # Simulator MQTT client policy (attach to the simulator's X.509 certificate).
   # Least privilege: only gridguard-sim-* client IDs, only GridGuard topics.
   SimulatorIotPolicy:
@@ -192,18 +234,195 @@ Resources:
             Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:client/gridguard-sim-*
           - Effect: Allow
             Action: iot:Publish
-            Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/telemetry/*
+            Resource:
+              - !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/telemetry/*
+              - !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/building
           - Effect: Allow
             Action: iot:Subscribe
-            Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/gridguard/cmd/*
+            Resource:
+              - !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/gridguard/cmd/*
+              - !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/gridguard/demo
           - Effect: Allow
             Action: iot:Receive
-            Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/cmd/*
+            Resource:
+              - !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/cmd/*
+              - !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/demo
 
   SimulatorThing:
     Type: AWS::IoT::Thing
     Properties:
       ThingName: !Sub gridguard-${Stage}-simulator
+
+  # ---------------- PLAN: scheduler Lambda (core algorithm: Manas) ----------------
+  SchedulerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub gridguard-${Stage}-scheduler
+      CodeUri: ../backend/scheduler/
+      Handler: scheduler_handler.handler
+      Layers: [!Ref SharedLayer]
+      Timeout: 60
+      MemorySize: 512
+      Environment:
+        Variables:
+          TABLE_DEVICES: !Ref DevicesTable
+          TABLE_REQUESTS: !Ref RequestsTable
+          TABLE_TELEMETRY: !Ref TelemetryTable
+          TABLE_PLANS: !Ref PlansTable
+          LOSS_FACTOR: "1.25"
+      Events:
+        Tick:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            State: !If [TickOn, ENABLED, DISABLED]
+            Input: '{"reason": "tick"}'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Scan, dynamodb:UpdateItem]
+              Resource: !GetAtt DevicesTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Scan]
+              Resource: !GetAtt RequestsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Query]
+              Resource: !GetAtt TelemetryTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Query, dynamodb:PutItem]
+              Resource: !GetAtt PlansTable.Arn
+            - Effect: Allow
+              Action: [iot:Publish]
+              Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/cmd/*
+            - Effect: Allow
+              Action: [iot:DescribeEndpoint]
+              Resource: "*"
+
+  SchedulerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/gridguard-${Stage}-scheduler
+      RetentionInDays: 7
+
+  # ---------------- VIEW: Cognito + API Gateway + API Lambda + Bedrock ----------------
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub gridguard-${Stage}-users
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }   # admin onboards residents; no self sign-up
+      Policies:
+        PasswordPolicy: { MinimumLength: 10, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: false }
+      Schema:
+        - Name: flat_id
+          AttributeDataType: String
+          Mutable: true
+          StringAttributeConstraints: { MinLength: "3", MaxLength: "3" }
+      AccountRecoverySetting:
+        RecoveryMechanisms: [{ Name: admin_only, Priority: 1 }]
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub gridguard-${Stage}-web
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      ReadAttributes: [name, custom:flat_id]
+      WriteAttributes: [name]          # residents can NOT change their own flat_id
+
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { GroupName: admin, UserPoolId: !Ref UserPool, Description: Society / building management }
+
+  ResidentGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: { GroupName: resident, UserPoolId: !Ref UserPool, Description: Residents (custom:flat_id required) }
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings: { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10 }
+      CorsConfiguration:
+        AllowOrigins: [!Ref FrontendOrigin]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, OPTIONS]
+        MaxAge: 600
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience: [!Ref UserPoolClient]
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub gridguard-${Stage}-api
+      CodeUri: ../backend/api/
+      Handler: api_handler.handler
+      Layers: [!Ref SharedLayer]
+      Timeout: 25
+      MemorySize: 512
+      Environment:
+        Variables:
+          TABLE_DEVICES: !Ref DevicesTable
+          TABLE_REQUESTS: !Ref RequestsTable
+          TABLE_TELEMETRY: !Ref TelemetryTable
+          TABLE_PLANS: !Ref PlansTable
+          TABLE_METRICS: !Ref MetricsTable
+          TABLE_ALERTS: !Ref AlertsTable
+          SCHEDULER_FUNCTION_NAME: !Ref SchedulerFunction
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_MAX_TOKENS: "400"
+          TARIFF_INR_PER_KWH: !Ref TariffInrPerKwh
+          LOSS_FACTOR: "1.25"
+          DEFAULT_INLET_C: "12"
+          DEFAULT_TARGET_C: "55"
+      Events:
+        PostRequests: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /requests, Method: POST } }
+        GetMyPlan:    { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /my-plan, Method: GET } }
+        GetMetrics:   { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /metrics, Method: GET } }
+        PostDemo:     { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /demo, Method: POST } }
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Scan]
+              Resource: !GetAtt DevicesTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Query, dynamodb:PutItem]
+              Resource: !GetAtt RequestsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Query]
+              Resource: [!GetAtt TelemetryTable.Arn, !GetAtt PlansTable.Arn]
+            - Effect: Allow
+              Action: [dynamodb:Scan]
+              Resource: !GetAtt MetricsTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:Scan, dynamodb:GetItem]
+              Resource: !GetAtt AlertsTable.Arn
+            - Effect: Allow
+              Action: [lambda:InvokeFunction]
+              Resource: !GetAtt SchedulerFunction.Arn
+            - Effect: Allow
+              Action: [iot:Publish]
+              Resource: !Sub arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/gridguard/demo
+            - Effect: Allow
+              Action: [iot:DescribeEndpoint]
+              Resource: "*"
+            - Effect: Allow      # Converse API uses bedrock:InvokeModel
+              Action: [bedrock:InvokeModel]
+              Resource:
+                - arn:aws:bedrock:*::foundation-model/*
+                - !Sub arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/gridguard-${Stage}-api
+      RetentionInDays: 7
 
   # ---------------- Budget alert (playbook slide 09) ----------------
   MonthlyBudget:
@@ -222,6 +441,17 @@ Resources:
           Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
 
 Outputs:
+  ApiUrl:
+    Description: VITE_API_BASE_URL for the frontend
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  UserPoolId:
+    Description: VITE_COGNITO_USER_POOL_ID
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Description: VITE_COGNITO_CLIENT_ID
+    Value: !Ref UserPoolClient
+  SchedulerFunctionName: { Value: !Ref SchedulerFunction }
+  ApiFunctionName: { Value: !Ref ApiFunction }
   IngestFunctionName: { Value: !Ref IngestFunction }
   TelemetryTopicRuleName: { Value: !Ref TelemetryTopicRule }
   SimulatorPolicyName: { Value: !Ref SimulatorIotPolicy }

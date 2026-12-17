@@ -1,6 +1,8 @@
-# When the AWS keys arrive: Shanvi's Day-1 checklist
+# When the AWS account works: deployment checklist
 
-Goal (Day-1 exit gate): **telemetry stored in DynamoDB + baseline graph.**
+One `sam deploy` creates **everything**: IoT Core rules, 3 Lambdas, 6 DynamoDB tables, EventBridge tick,
+Cognito, API Gateway and the budget alert. Sections 1–5 = ingest (Day-1 gate: telemetry stored + baseline graph).
+Sections 6–9 = API, login, Bedrock and Amplify (Day-3 gate: live URL + repeatable demo).
 
 ## 0. One-time tooling (can do now, no keys needed)
 - [ ] Install AWS CLI v2: `winget install Amazon.AWSCLI`
@@ -13,6 +15,7 @@ Goal (Day-1 exit gate): **telemetry stored in DynamoDB + baseline graph.**
 - [ ] In IAM → user `gridguard-dev` → add inline policy from `infra/policies/gridguard-dev-deployer.json` (replace `ACCOUNT_ID` with the 12-digit account ID)
 - [ ] Bedrock console (us-east-1) → enable access to the chosen model (needed Day 3)
 - [ ] Share the access key privately (not in Git, not in a group chat)
+- [ ] **Console access for Shanvi** (the demo video must show the AWS console): IAM → `gridguard-dev` → Security credentials → **Enable console access** with a password, and attach the AWS-managed **ReadOnlyAccess** policy as well. Or create a separate IAM user `shanvi` with the same policies.
 
 ## 2. Credentials (local only)
 - [ ] Paste the keys into `.env` (gitignored), **and** run `aws configure --profile gridguard` (region `us-east-1`)
@@ -25,9 +28,11 @@ cd infra
 sam validate --lint
 sam build
 sam deploy --guided --profile gridguard --stack-name gridguard-dev --region us-east-1 \
-  --capabilities CAPABILITY_IAM --parameter-overrides Stage=dev BudgetEmail=<your email>
+  --capabilities CAPABILITY_IAM --parameter-overrides Stage=dev BudgetEmail=<your email> BedrockModelId=<model id or leave empty>
 ```
 - [ ] Answer "save to samconfig.toml" → **Y** (has no secrets; OK to commit)
+- [ ] "ApiFunction has no authentication. Is this okay?" will **not** appear (the Cognito JWT authorizer is the default). If it does, stop and tell Claude.
+- [ ] Copy the **Outputs** `ApiUrl`, `UserPoolId` and `UserPoolClientId` into `.env` as `VITE_API_BASE_URL`, `VITE_COGNITO_USER_POOL_ID` and `VITE_COGNITO_CLIENT_ID`
 - [ ] Confirm the budget-alert subscription email
 
 ## 4. Simulator certificate (IoT Core)
@@ -54,4 +59,37 @@ aws iot describe-endpoint --endpoint-type iot:Data-ATS --profile gridguard   # �
 - [ ] Publish `"energy_kwh":1.5` again → still **one** OPEN item (last_seen updated, no duplicate)
 - [ ] Publish `"state":"idle","kw":0,"energy_kwh":1.5` → OPEN item gone, history item `status=resolved` present
 - [ ] Malformed payload → "rejected telemetry" log line, no item written
+- [ ] Building load: publish to `gridguard/building`
+  `{"timestamp":"2026-12-17T02:35:00Z","base_kw":30,"pump_kw":5,"other_kw":0,"source":"simulator"}` → stored under `flat_id=BUILDING`, and the scheduler log shows `reason=building_load_change`
 - [ ] Log result in the CLAUDE.md Handoff Log
+
+## 6. Register the fleet
+- [ ] When Manas's simulator has `simulator/devices.json` (50 devices):
+  `.venv/Scripts/python scripts/seed_devices.py simulator/devices.json --profile gridguard`
+
+## 7. Login users (Cognito, no self sign-up)
+```bash
+POOL=<UserPoolId>
+# admin
+aws cognito-idp admin-create-user --user-pool-id $POOL --username admin --message-action SUPPRESS --profile gridguard
+aws cognito-idp admin-set-user-password --user-pool-id $POOL --username admin --password '<Strong-Pass-123>' --permanent --profile gridguard
+aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username admin --group-name admin --profile gridguard
+# a resident (repeat for 2-3 demo flats)
+aws cognito-idp admin-create-user --user-pool-id $POOL --username resident07 --message-action SUPPRESS \
+  --user-attributes Name=custom:flat_id,Value=F07 --profile gridguard
+aws cognito-idp admin-set-user-password --user-pool-id $POOL --username resident07 --password '<Strong-Pass-123>' --permanent --profile gridguard
+aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username resident07 --group-name resident --profile gridguard
+```
+- [ ] Passwords: 10+ characters with upper, lower and a number. Keep them out of Git and chat.
+
+## 8. Amazon Bedrock report
+- [ ] Manas: Bedrock console (us-east-1) → **Model access** → enable one text model
+- [ ] Pick its **inference profile ID** (Bedrock → Cross-region inference) or model ID, then redeploy with `BedrockModelId=<id>`
+- [ ] Admin dashboard → **Generate summary** → pill shows "Amazon Bedrock · numbers verified". If it shows "Template (…)", the reason is printed there.
+
+## 9. Amplify Hosting (live URL)
+- [ ] Amplify console → **Create new app → GitHub** → repo `shanvii18/gridguard`, branch `main` (uses `amplify.yml`)
+- [ ] Environment variables: `AMPLIFY_MONOREPO_APP_ROOT=frontend`, plus the three `VITE_*` values from section 3
+- [ ] Deploy → open the `https://main.<id>.amplifyapp.com` URL → sign in as admin and as resident07
+- [ ] Tighten CORS: redeploy SAM with `FrontendOrigin=https://main.<id>.amplifyapp.com`
+- [ ] Confirm **no yellow DEMO DATA banner** on the live site

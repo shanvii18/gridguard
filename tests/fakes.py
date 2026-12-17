@@ -1,0 +1,116 @@
+"""In-memory fakes for DynamoDB tables and AWS clients (just the subset our Lambdas use)."""
+from __future__ import annotations
+
+import json
+import re
+from decimal import Decimal
+
+
+class ConditionalFail(Exception):
+    response = {"Error": {"Code": "ConditionalCheckFailedException"}}
+
+
+class FakeTable:
+    def __init__(self, pk="flat_id", sk=None, items=()):
+        self.pk, self.sk, self.items = pk, sk, {}
+        self.puts: list[dict] = []
+        for i in items:
+            self.items[self._key(i)] = dict(i)
+
+    def _key(self, d):
+        return (d[self.pk], d.get(self.sk) if self.sk else None)
+
+    def _check(self, existing, cond, values):
+        if not cond:
+            return
+        if cond.startswith("attribute_not_exists"):
+            if existing is not None:
+                raise ConditionalFail()
+            return
+        m = re.match(r"(\w+) = (:\w+)", cond)
+        if m and (existing is None or existing.get(m.group(1)) != values[m.group(2)]):
+            raise ConditionalFail()
+
+    def put_item(self, Item, ConditionExpression=None, ExpressionAttributeValues=None):
+        assert not any(isinstance(v, float) for v in Item.values()), "floats must be Decimal"
+        self._check(self.items.get(self._key(Item)), ConditionExpression, ExpressionAttributeValues or {})
+        self.items[self._key(Item)] = dict(Item)
+        self.puts.append(Item)
+
+    def get_item(self, Key):
+        item = self.items.get(self._key(Key))
+        return {"Item": dict(item)} if item else {}
+
+    def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, ConditionExpression=None,
+                    ExpressionAttributeNames=None):
+        existing = self.items.get(self._key(Key))
+        self._check(existing, ConditionExpression, ExpressionAttributeValues)
+        item = existing if existing is not None else dict(Key)
+        names = ExpressionAttributeNames or {}
+        for attr, ph in re.findall(r"(#?\w+) = (:\w+)", UpdateExpression.replace("SET ", "")):
+            item[names.get(attr, attr)] = ExpressionAttributeValues[ph]
+        self.items[self._key(Key)] = item
+
+    def delete_item(self, Key, ReturnValues=None):
+        old = self.items.pop(self._key(Key), None)
+        return {"Attributes": old} if old else {}
+
+    def query(self, KeyConditionExpression, ExpressionAttributeValues, ScanIndexForward=True, Limit=None,
+              ProjectionExpression=None, ExpressionAttributeNames=None):
+        pk_val = ExpressionAttributeValues[re.match(r"\w+ = (:\w+)", KeyConditionExpression).group(1)]
+        rows = [dict(v) for (pk, _), v in self.items.items() if pk == pk_val]
+        m = re.search(r"AND (#?\w+) >= (:\w+)", KeyConditionExpression)
+        if m:
+            attr = (ExpressionAttributeNames or {}).get(m.group(1), m.group(1))
+            rows = [r for r in rows if r[attr] >= ExpressionAttributeValues[m.group(2)]]
+        if self.sk:
+            rows.sort(key=lambda r: r[self.sk], reverse=not ScanIndexForward)
+        if Limit:
+            rows = rows[:Limit]
+        return {"Items": rows}
+
+    def scan(self, **kwargs):
+        return {"Items": [dict(v) for v in self.items.values()]}
+
+
+class FakeLambda:
+    def __init__(self):
+        self.invocations: list[dict] = []
+
+    def invoke(self, FunctionName, InvocationType, Payload):
+        self.invocations.append({"fn": FunctionName, "type": InvocationType, "payload": json.loads(Payload)})
+
+
+class FakeIot:
+    def __init__(self):
+        self.published: list[dict] = []
+
+    def publish(self, topic, qos, payload):
+        self.published.append({"topic": topic, "qos": qos, "payload": json.loads(payload)})
+
+
+class FakeBedrock:
+    def __init__(self, text=None, error=None):
+        self.text, self.error, self.calls = text, error, 0
+
+    def converse(self, **kwargs):
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return {"output": {"message": {"content": [{"text": self.text}]}}}
+
+
+def device(flat_id, tank_l=15, rated_kw=2, mode="managed", plan_version=0):
+    return {"flat_id": flat_id, "tank_l": Decimal(str(tank_l)), "rated_kw": Decimal(str(rated_kw)),
+            "mode": mode, "plan_version": Decimal(plan_version)}
+
+
+def all_tables(devices=()):
+    return {
+        "devices": FakeTable(items=devices),
+        "telemetry": FakeTable(sk="timestamp"),
+        "requests": FakeTable(sk="request_id"),
+        "plans": FakeTable(sk="plan_key"),
+        "metrics": FakeTable(pk="scenario_id", sk="mode"),
+        "alerts": FakeTable(sk="alert_key"),
+    }

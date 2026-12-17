@@ -65,6 +65,14 @@ P1: predictive overload (heuristic label), urgent hot water (never bypass budget
 | AWS CLI v2 | 2.x | `winget install Amazon.AWSCLI` | `brew install awscli` | [AWS installer](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) | deploy, IoT certs, DynamoDB checks |
 | AWS SAM CLI | 1.x | `winget install Amazon.SAM-CLI` | `brew install aws-sam-cli` | [SAM installer](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) | build/deploy `infra/template.yaml` |
 
+### Frontend (Node)
+```bash
+cd frontend && npm ci          # installs exact versions from package-lock.json
+npm run dev                    # http://localhost:5173 (mock mode + yellow DEMO DATA banner until AWS values are in .env)
+```
+Packages (`frontend/package.json`): react, react-dom, recharts (charts), aws-amplify (Cognito login), vite + @vitejs/plugin-react (build).
+If `npm` crashes with "Exit handler never called" (OneDrive file locks), just run the same command again.
+
 Restart the terminal after installing, then check with `aws --version` and `sam --version`.
 **Windows tip:** restart VS Code itself, not just the terminal, or Claude's shell won't find `aws`/`sam` (old PATH). Per-user AWS CLI path: `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2\`; SAM: `C:\Program Files\Amazon\AWSSAMCLI\bin\`. Optional: `SAM_CLI_TELEMETRY=0`.
 **Verify infra without keys:** `cd infra && sam validate --lint && sam build` (both must succeed).
@@ -85,6 +93,7 @@ Packages (`requirements-dev.txt`): `pytest` (tests), `boto3` (AWS SDK), `awsiots
 - Full first-deploy steps: [docs/aws-keys-checklist.md](docs/aws-keys-checklist.md).
 
 ### Change log (newest first; record every new requirement here)
+- 2026-12-17 (Shanvi): frontend Node deps (`cd frontend && npm ci`): react 19, recharts 3, aws-amplify 6, vite 8. New env var `VITE_USE_MOCK` in `.env.example`.
 - 2026-12-17 (Shanvi): AWS CLI 2.44.2 + SAM CLI 1.175.0 installed and verified on Shanvi's machine; `sam validate --lint` and `sam build` pass.
 - 2026-12-17 (Shanvi): initial list: Git, Python 3.11, Node 20+, AWS CLI v2, AWS SAM CLI; `requirements-dev.txt` (pytest, boto3, awsiotsdk); `.env` from `.env.example`; AWS profile `gridguard`.
 
@@ -105,20 +114,40 @@ Telemetry `energy_kwh` = energy used in the **current heating cycle** (resets ea
 
 **Agreed addition, Alert (Decision D2):** `flat_id, type, status, opened_at, last_seen, energy_kwh, threshold_kwh, kw, message, resolved_at`. type `suspected_stuck_thermostat`, status `open|resolved`.
 
-**MQTT topics:** simulator publishes `gridguard/telemetry/{flat_id}`; commands go to `gridguard/cmd/{flat_id}`. Simulator client IDs must start with `gridguard-sim-`.
+**Agreed addition, BuildingLoad (Decision D3):** `timestamp, base_kw, pump_kw, other_kw, source`. Stored in Telemetry under `flat_id = "BUILDING"`.
+
+**MQTT topics** (simulator client IDs must start with `gridguard-sim-`):
+| Topic | Direction | Payload |
+|---|---|---|
+| `gridguard/telemetry/{flat_id}` | simulator → cloud | Telemetry |
+| `gridguard/building` | simulator → cloud | BuildingLoad (publish every step **and** immediately when the pump switches) |
+| `gridguard/cmd/{flat_id}` | cloud → simulator | `{flat_id, version, valid_until, issued_at, segments:[{start,end,status}]}`: cache it; reject a version lower than the one held (stale command); heat only inside segments; after `valid_until` with no newer plan, defer unplanned heating (playbook slide 09) |
+| `gridguard/demo` | cloud → simulator | `{action, issued_at, flat_id?}`; actions `pump_on, pump_off, inject_fault, clear_fault, cloud_disconnect, cloud_reconnect` (`replan` is handled in the cloud) |
+
+**API** (HTTP API + Cognito ID token in `Authorization`; groups `admin` / `resident`, residents carry `custom:flat_id`):
+| Route | Who | Returns |
+|---|---|---|
+| `POST /requests` `{ready_by, target_c, repeat_days, priority?, flat_id?}` | resident (own flat) · admin (any) | 201 `{request}`; triggers replan. 400 invalid, 403 other flat, 409 opted out, 429 >5 active |
+| `GET /my-plan[?flat_id=]` | resident (own) · admin | `{device, plan{version, segments, ready_at, infeasible, eta, valid_until}, requests, status, alert, heating_estimate}` |
+| `GET /metrics[?report=1]` | everyone: `{limits, building, benchmark}` · admin adds `{open_alerts, twin[50], load_trace}` and `report` | benchmark = per-mode averages + `peak_reduction_vs_*_pct` |
+| `POST /demo` `{action, flat_id?}` | admin | 202; publishes to `gridguard/demo` (or replans) |
+`repeat_days` are **IST weekdays**. `ready_by` = next occurrence (UTC). Infeasible plan = segment with status `infeasible`; its `end` is the ETA.
+
+**Scheduler interface (Manas implements):** `shared/gridguard_shared/scheduler.py` → `plan_building(SchedulerInput) -> {flat_id: [Segment]}` (max 2 segments, changed flats only). Called by the Scheduler Lambda (EventBridge every 5 min, new request, building-load jump, admin replan) **and** by the local benchmark, so both run the same code. Until implemented it raises `NotImplementedError`, and the Lambda safely does nothing.
 **DynamoDB:** `gridguard-dev-{devices|telemetry|requests|plans|metrics|alerts}`. Keys: devices `flat_id` · telemetry `flat_id`+`timestamp` (TTL `expires_at`) · requests `flat_id`+`request_id` · plans `flat_id`+`plan_key` (`{version:08d}#{start}`) · metrics `scenario_id`+`mode` · alerts `flat_id`+`alert_key` (`OPEN` = active, else `opened_at` for history, TTL `expires_at` 30 days).
 
 ## Repo layout
 ```
-shared/gridguard_shared/  contract.py, physics.py, fault.py (deployed as a Lambda layer)
-simulator/                Manas: 50-flat simulator + benchmark
-backend/ingest/           Shanvi: ingest Lambda (IoT → DynamoDB + fault eval + alert lifecycle)
-backend/scheduler/        Manas logic / Shanvi Lambda wiring (Day 2)
-backend/api/              Shanvi: API Lambda + Bedrock report (Day 2–3)
-frontend/                 Shanvi: React + Amplify resident/admin UI (Day 3)
-infra/                    SAM template + IAM/IoT policies
-docs/                     checklists
-tests/                    pytest (run: .venv/Scripts/python -m pytest -q)
+shared/gridguard_shared/  contract, physics, fault (D1), scheduler interface (Manas), aws helpers (Lambda layer)
+simulator/                Manas: 50-flat simulator + benchmark (+ devices.json fleet file)
+backend/ingest/           Shanvi: ingest Lambda (telemetry + building load → DynamoDB, fault alerts, replan trigger)
+backend/scheduler/        Shanvi: scheduler Lambda wiring (versioning, plans, IoT commands)
+backend/api/              Shanvi: API Lambda, metrics view, Bedrock report (unit-aware number validation)
+frontend/                 Shanvi: React + Vite resident/admin UI (Amplify Hosting via amplify.yml)
+infra/                    SAM template (everything) + deployer IAM policy
+scripts/                  seed_devices.py (register the fleet in DynamoDB)
+docs/                     deploy checklist
+tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/python -m pytest -q)
 ```
 
 ## Hackathon rules (verified on wemakedevs.org/aws/winter + /rules, Dec 17, 2026)
@@ -142,6 +171,13 @@ tests/                    pytest (run: .venv/Scripts/python -m pytest -q)
 - Served through the existing admin endpoint **`GET /metrics`** as `{ metrics, open_alerts }`. No new endpoint. Admin UI shows a warning banner per flat. The Bedrock report may cite the open-alert count (a computed figure, so it stays grounded).
 - Alerts never switch geysers off. Detection is advisory only (playbook: rule-based, not certified protection).
 
+**D3: Building-level load is published as its own message.**
+- Playbook slide 07 needs P_base, P_pump and P_other, and slide 03 #03 needs "recompute capacity when pump or base load changes". Slide 10 had no object for it, so we added `BuildingLoad` (topic `gridguard/building`).
+- The ingest Lambda stores it and **triggers an immediate replan** when the pump changes by ≥0.5 kW or the uncontrolled load by ≥2 kW (otherwise the 5-min EventBridge tick replans). That gives the demo moment "pump ON → capacity adjusts" within seconds. `reason="building_load_change"` is the safety event that may break the 15-min plan lock.
+
+**D4: Bedrock report validation is unit-aware.**
+- A number followed by %, kW, kWh, min or INR must match a fact with that unit. Words such as "save", "bill" or "money" are rejected unless a tariff is configured. Reason: a test showed "saved 40%" passing a numbers-only check because 40 happened to be the average kWh. Covered by `tests/test_api.py`.
+
 ## Handoff Log
 <!-- Newest first. Template:
 ### YYYY-MM-DD HH:MM IST — Name → Name
@@ -150,6 +186,22 @@ tests/                    pytest (run: .venv/Scripts/python -m pytest -q)
 - Blocked / needs from other:
 - Next:
 -->
+### 2026-12-17 — Shanvi (Day 1, afternoon) → Manas
+- Done (all tested locally, no AWS account yet; 147 pytest + `sam validate --lint` + `sam build` + `vite build` pass):
+  - API Lambda: 4 playbook routes, resident/admin roles, privacy (residents only see their own flat + aggregates).
+  - Scheduler Lambda wiring: EventBridge 5-min tick, replan on request / load jump / admin; versioned plans with a conditional version bump; commands to `gridguard/cmd/{flat}`.
+  - Bedrock report: facts → Converse API → unit-aware validation (D4) → 3 bullets; template fallback; 5-min cache.
+  - Infra: Cognito (admin/resident groups, admin-only sign-up, `custom:flat_id` read-only for users), HTTP API (JWT authorizer, 10 rps / 20 burst throttle, CORS), building + demo topics.
+  - React UI (dataviz-validated palette, light/dark): resident plan/ETA/calculator/request form; admin load chart vs 68/72 kW, 50-flat twin, alerts, comparison, Bedrock summary, demo controls. Mock mode with a DEMO DATA banner.
+  - `scripts/seed_devices.py`, `amplify.yml`, deploy checklist sections 6–9.
+- **For Manas, in order:**
+  1. `git pull`, then Setup & requirements (now includes `cd frontend && npm ci` if you want to see the UI).
+  2. Implement `plan_building` in `shared/gridguard_shared/scheduler.py` (contract in its docstring). The Lambda and your benchmark both call it.
+  3. Simulator: publish Telemetry + **BuildingLoad** (D3); subscribe to `gridguard/cmd/{flat}` (cache, reject stale versions) and `gridguard/demo` (see MQTT table).
+  4. Write `simulator/devices.json` (50 devices). I'll load it with `scripts/seed_devices.py`.
+  5. Benchmark → Metrics rows (`scenario_id, mode, peak_kw, over_limit_min, on_time_pct, kwh`). I'll add an upload script once the CSV format is fixed. Also report the D1 false-positive count.
+- Still blocked: AWS account (both accounts glitching). Target: working account by Dec 18 morning. Backups: AWS Support case, organizer credits form, LocalStack as last resort.
+
 ### 2026-12-17 — Shanvi (Day 1, morning slot) → Manas
 - Done: repo foundation (`.gitignore`, `.env.example`, this file), data contract + validators, playbook physics + fault rule (`shared/`), ingest Lambda with alert lifecycle + tests (111 passing), SAM template (IoT rule, ingest Lambda, 6 DynamoDB tables, simulator IoT policy, budget alert), deployer IAM policy. Decisions D1 (fault threshold) and D2 (alerts) recorded above.
 - Blocked: AWS keys. Using Manas's IAM user `gridguard-dev` (us-east-1) for now. Manas: attach `infra/policies/gridguard-dev-deployer.json` (replace `ACCOUNT_ID`) and send keys to Shanvi privately, **never in Git or chat logs**.

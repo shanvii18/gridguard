@@ -1,3 +1,4 @@
-# backend/scheduler/ (logic: Manas · Lambda wiring: Shanvi, Day 2)
+# backend/scheduler/ (wiring: Shanvi · core algorithm: Manas)
 
-Greedy, deadline-aware, closed-loop scheduler (playbook slide 08). Triggered by EventBridge / API; writes Plans; commands to `gridguard/cmd/{flat_id}`.
+`scheduler_handler.py` loads state, calls `gridguard_shared.scheduler.plan_building` (Manas), then versions, stores and publishes plans to `gridguard/cmd/{flat_id}`.
+Triggers: EventBridge every 5 min, new requests, building-load jumps, admin replan.

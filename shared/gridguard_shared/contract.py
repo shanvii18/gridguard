@@ -201,7 +201,7 @@ class Metrics(_Base):
 
 # ---- Team decision 2026-12-17 (see CLAUDE.md "Decisions"): fault alert record ----
 # Playbook slide 03/11 requires an admin warning on a suspected fault, and the demo (slide 14,
-# 1:25–1:50) shows it. Slide 10 has no object for it, so this is the one agreed addition.
+# 1:25–1:50) shows it. Slide 10 has no object for it (Decision D2).
 ALERT_TYPES = {"suspected_stuck_thermostat"}
 ALERT_STATUSES = {"open", "resolved"}
 
@@ -219,3 +219,45 @@ class Alert(_Base):
     kw: float
     message: str
     resolved_at: str | None = None
+
+
+# ---- Decision D3 (2026-12-17): building-level load ----
+# Playbook slide 07: P_available = max(0, 68 − P_base − P_pump − P_other); slide 03 #03: recompute
+# capacity when pump or base load changes. The simulator publishes this on topic gridguard/building.
+# Stored in the Telemetry table under flat_id = BUILDING_ID.
+BUILDING_ID = "BUILDING"
+
+
+@dataclass
+class BuildingLoad(_Base):
+    timestamp: str
+    base_kw: float
+    pump_kw: float
+    other_kw: float
+    source: str
+
+    @classmethod
+    def from_dict(cls, d: Mapping[str, Any]) -> "BuildingLoad":
+        _require(d, "timestamp", "base_kw", "pump_kw", "other_kw", "source")
+        parse_utc(d["timestamp"], "timestamp")
+        return cls(d["timestamp"], _num(d["base_kw"], "base_kw", 0, 500), _num(d["pump_kw"], "pump_kw", 0, 100),
+                   _num(d["other_kw"], "other_kw", 0, 500), _enum(d["source"], "source", TELEMETRY_SOURCES))
+
+    @property
+    def uncontrolled_kw(self) -> float:
+        return self.base_kw + self.pump_kw + self.other_kw
+
+
+# ---- Messages on MQTT (not stored objects) ----
+# Scheduler → device, topic gridguard/cmd/{flat_id}: a versioned schedule the device caches for
+# offline operation (playbook slide 09). Devices reject a command whose version is lower than the
+# one they hold (stale-command rejection).
+def plan_command(flat_id: str, version: int, valid_until: str, plans: list["Plan"], issued_at: str) -> dict:
+    return {"flat_id": flat_id, "version": version, "valid_until": valid_until, "issued_at": issued_at,
+            "segments": [{"start": p.start, "end": p.end, "status": p.status} for p in plans]}
+
+
+# Admin POST /demo → topic gridguard/demo (simulator listens). "replan" is handled in the cloud.
+DEMO_ACTIONS = {"pump_on", "pump_off", "inject_fault", "clear_fault",
+                "cloud_disconnect", "cloud_reconnect", "replan"}
+DEMO_ACTIONS_NEED_FLAT = {"inject_fault", "clear_fault"}

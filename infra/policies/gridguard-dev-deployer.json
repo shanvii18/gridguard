@@ -14,16 +14,33 @@
     {
       "Sid": "CloudFormationReadOnlyGlobal",
       "Effect": "Allow",
-      "Action": ["cloudformation:ValidateTemplate", "cloudformation:GetTemplateSummary", "cloudformation:ListStacks"],
+      "Action": [
+        "cloudformation:ValidateTemplate",
+        "cloudformation:GetTemplateSummary",
+        "cloudformation:ListStacks"
+      ],
       "Resource": "*"
     },
     {
       "Sid": "SamArtifactBucket",
       "Effect": "Allow",
-      "Action": ["s3:CreateBucket", "s3:PutObject", "s3:GetObject", "s3:ListBucket", "s3:PutBucketPolicy",
-                 "s3:PutBucketVersioning", "s3:PutEncryptionConfiguration", "s3:PutBucketPublicAccessBlock",
-                 "s3:GetBucketLocation", "s3:PutBucketTagging", "s3:GetBucketPolicy"],
-      "Resource": ["arn:aws:s3:::aws-sam-cli-managed-default-*", "arn:aws:s3:::aws-sam-cli-managed-default-*/*"]
+      "Action": [
+        "s3:CreateBucket",
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:ListBucket",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketVersioning",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:GetBucketLocation",
+        "s3:PutBucketTagging",
+        "s3:GetBucketPolicy"
+      ],
+      "Resource": [
+        "arn:aws:s3:::aws-sam-cli-managed-default-*",
+        "arn:aws:s3:::aws-sam-cli-managed-default-*/*"
+      ]
     },
     {
       "Sid": "LambdaGridGuard",
@@ -38,9 +55,19 @@
     {
       "Sid": "IamRolesForGridGuardLambdasOnly",
       "Effect": "Allow",
-      "Action": ["iam:CreateRole", "iam:DeleteRole", "iam:GetRole", "iam:PassRole", "iam:TagRole", "iam:UntagRole",
-                 "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:GetRolePolicy",
-                 "iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:GetRole",
+        "iam:PassRole",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy"
+      ],
       "Resource": "arn:aws:iam::ACCOUNT_ID:role/gridguard-*"
     },
     {
@@ -52,21 +79,84 @@
     {
       "Sid": "IoTCore",
       "Effect": "Allow",
-      "Action": ["iot:*"],
+      "Action": [
+        "iot:*"
+      ],
       "Resource": "*"
     },
     {
       "Sid": "Logs",
       "Effect": "Allow",
-      "Action": ["logs:CreateLogGroup", "logs:DeleteLogGroup", "logs:PutRetentionPolicy", "logs:DescribeLogGroups",
-                 "logs:FilterLogEvents", "logs:GetLogEvents", "logs:TagResource", "logs:TagLogGroup"],
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:DeleteLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:DescribeLogGroups",
+        "logs:FilterLogEvents",
+        "logs:GetLogEvents",
+        "logs:TagResource",
+        "logs:TagLogGroup"
+      ],
       "Resource": "*"
     },
     {
       "Sid": "Budgets",
       "Effect": "Allow",
-      "Action": ["budgets:ViewBudget", "budgets:ModifyBudget"],
+      "Action": [
+        "budgets:ViewBudget",
+        "budgets:ModifyBudget"
+      ],
       "Resource": "arn:aws:budgets::ACCOUNT_ID:budget/gridguard-*"
+    },
+    {
+      "Sid": "ApiGatewayHttpApi",
+      "Effect": "Allow",
+      "Action": "apigateway:*",
+      "Resource": [
+        "arn:aws:apigateway:us-east-1::/apis",
+        "arn:aws:apigateway:us-east-1::/apis/*",
+        "arn:aws:apigateway:us-east-1::/tags/*"
+      ]
+    },
+    {
+      "Sid": "CognitoCreate",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:CreateUserPool",
+        "cognito-idp:ListUserPools"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CognitoGridGuardPools",
+      "Effect": "Allow",
+      "Action": "cognito-idp:*",
+      "Resource": "arn:aws:cognito-idp:us-east-1:ACCOUNT_ID:userpool/*"
+    },
+    {
+      "Sid": "EventBridgeSchedulerTick",
+      "Effect": "Allow",
+      "Action": "events:*",
+      "Resource": "arn:aws:events:us-east-1:ACCOUNT_ID:rule/gridguard-*"
+    },
+    {
+      "Sid": "AmplifyHosting",
+      "Effect": "Allow",
+      "Action": "amplify:*",
+      "Resource": [
+        "arn:aws:amplify:us-east-1:ACCOUNT_ID:apps",
+        "arn:aws:amplify:us-east-1:ACCOUNT_ID:apps/*"
+      ]
+    },
+    {
+      "Sid": "BedrockSmokeTest",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:ListFoundationModels",
+        "bedrock:ListInferenceProfiles",
+        "bedrock:InvokeModel"
+      ],
+      "Resource": "*"
     }
   ]
 }

@@ -1,0 +1,256 @@
+"""API Lambda — playbook slide 09 VIEW row + slide 10 API/auth:
+React + Amplify → API Gateway (HTTP API, Cognito JWT, throttled) → API Lambda → Amazon Bedrock
+
+Routes (exactly the playbook's four):
+  POST /requests   resident: own flat only · admin: any flat_id     → stores Request, triggers replan
+  GET  /my-plan    resident: own flat · admin: ?flat_id=F07         → plan, ETA, live status, heating estimate
+  GET  /metrics    everyone: limits, building headroom, benchmark summary (aggregate only)
+                   admin adds: open alerts, 50-flat digital twin, 2-h load trace; ?report=1 → Bedrock report
+  POST /demo       admin only: {"action": ..., "flat_id"?}          → gridguard/demo (simulator) or replan
+
+Auth: Cognito ID token. Groups claim `cognito:groups` ∈ {admin, resident}; residents carry
+`custom:flat_id` (set by the admin, not editable by the user). Role-based privacy (playbook #12):
+residents never receive another flat's data.
+Owner: Shanvi.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import os
+import re
+from datetime import timedelta
+from typing import Any
+
+import metrics_view as mv
+import report
+from gridguard_shared import aws
+from gridguard_shared.contract import (BUILDING_ID, DEMO_ACTIONS, DEMO_ACTIONS_NEED_FLAT, FLAT_ID_RE,
+                                       BuildingLoad, ContractError, Device, Request, parse_utc)
+from gridguard_shared.physics import heating_time_s, ideal_energy_kwh, DEFAULT_LOSS_FACTOR
+from gridguard_shared.scheduler import CEILING_KW, MAX_SEGMENTS, PLANNING_BUDGET_KW, to_iso
+
+log = logging.getLogger()
+log.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
+
+INLET_C = float(os.environ.get("DEFAULT_INLET_C", "12"))
+MAX_ACTIVE_REQUESTS = int(os.environ.get("MAX_ACTIVE_REQUESTS_PER_FLAT", "5"))
+MAX_BODY_BYTES = 4096
+TRACE_HOURS = 2
+TARIFF = float(os.environ["TARIFF_INR_PER_KWH"]) if os.environ.get("TARIFF_INR_PER_KWH") else None
+
+
+class HttpError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+def _resp(status: int, body: Any) -> dict[str, Any]:
+    return {"statusCode": status, "headers": {"content-type": "application/json", "cache-control": "no-store"},
+            "body": json.dumps(body, default=str)}
+
+
+# ---------- auth ----------
+def principal(event: dict[str, Any]) -> dict[str, Any]:
+    claims = (event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}) or {}).get("claims") or {}
+    if not claims:
+        raise HttpError(401, "unauthenticated")
+    raw = claims.get("cognito:groups", "")
+    groups = set(raw if isinstance(raw, list) else re.split(r"[\s,\[\]]+", str(raw))) - {""}
+    if "admin" in groups:
+        return {"role": "admin", "flat_id": None}
+    flat = claims.get("custom:flat_id")
+    if "resident" in groups and isinstance(flat, str) and FLAT_ID_RE.match(flat):
+        return {"role": "resident", "flat_id": flat}
+    raise HttpError(403, "user is not an admin or a resident with an assigned flat")
+
+
+def _require_admin(who: dict[str, Any]) -> None:
+    if who["role"] != "admin":
+        raise HttpError(403, "admin only")
+
+
+def _body(event: dict[str, Any]) -> dict[str, Any]:
+    raw = event.get("body") or "{}"
+    if event.get("isBase64Encoded"):
+        raw = base64.b64decode(raw).decode()
+    if len(raw.encode()) > MAX_BODY_BYTES:
+        raise HttpError(413, "body too large")
+    try:
+        body = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise HttpError(400, "body must be JSON") from exc
+    if not isinstance(body, dict):
+        raise HttpError(400, "body must be a JSON object")
+    return body
+
+
+def _query(event: dict[str, Any]) -> dict[str, str]:
+    return event.get("queryStringParameters") or {}
+
+
+def _target_flat(who: dict[str, Any], requested: str | None) -> str:
+    if who["role"] == "resident":
+        if requested not in (None, "", who["flat_id"]):
+            raise HttpError(403, "residents can only access their own flat")
+        return who["flat_id"]
+    if not requested or not FLAT_ID_RE.match(requested):
+        raise HttpError(400, "admin must pass a valid flat_id (F01..F50)")
+    return requested
+
+
+# ---------- data helpers ----------
+def _device(flat_id: str) -> Device:
+    item = aws.table("devices").get_item(Key={"flat_id": flat_id}).get("Item")
+    if not item:
+        raise HttpError(404, f"device {flat_id} is not registered")
+    return Device.from_dict(aws.from_ddb(item))
+
+
+def _active_requests(flat_id: str, now) -> list[dict[str, Any]]:
+    items = aws.table("requests").query(KeyConditionExpression="flat_id = :p",
+                                        ExpressionAttributeValues={":p": flat_id}).get("Items", [])
+    return [aws.from_ddb(i) for i in items if i.get("repeat_days") or parse_utc(i["ready_by"], "ready_by") >= now]
+
+
+def _latest_plan(flat_id: str) -> dict[str, Any] | None:
+    rows = aws.table("plans").query(KeyConditionExpression="flat_id = :p", ExpressionAttributeValues={":p": flat_id},
+                                    ScanIndexForward=False, Limit=MAX_SEGMENTS + 2).get("Items", [])
+    if not rows:
+        return None
+    top = max(int(r["version"]) for r in rows)
+    segs = sorted((aws.from_ddb(r) for r in rows if int(r["version"]) == top), key=lambda r: r["start"])
+    infeasible = [s for s in segs if s["status"] == "infeasible"]
+    return {"version": top, "valid_until": segs[0]["valid_until"],
+            "segments": [{"start": s["start"], "end": s["end"], "status": s["status"]} for s in segs],
+            "ready_at": segs[-1]["end"], "infeasible": bool(infeasible),
+            "eta": infeasible[-1]["end"] if infeasible else None}
+
+
+def _open_alerts() -> list[dict[str, Any]]:
+    return [aws.from_ddb(a) for a in aws.scan_all("alerts") if a.get("alert_key") == "OPEN"]
+
+
+def _building_now() -> dict[str, Any] | None:
+    b = aws.latest_item("telemetry", "flat_id", BUILDING_ID)
+    if not b:
+        return None
+    bl = BuildingLoad.from_dict(aws.from_ddb(b))
+    return {**bl.to_dict(), "uncontrolled_kw": round(bl.uncontrolled_kw, 2),
+            "headroom_kw": round(max(0.0, PLANNING_BUDGET_KW - bl.uncontrolled_kw), 2)}
+
+
+# ---------- routes ----------
+def post_requests(event, who):
+    body = _body(event)
+    flat_id = _target_flat(who, body.get("flat_id"))
+    now = mv.utc_now()
+    try:
+        req = Request.from_dict({**body, "flat_id": flat_id, "request_id": None})   # server assigns the id
+    except ContractError as exc:
+        raise HttpError(400, str(exc)) from exc
+    ready = parse_utc(req.ready_by, "ready_by")
+    if not now + timedelta(minutes=5) <= ready <= now + timedelta(days=7):
+        raise HttpError(400, "ready_by must be between 5 minutes and 7 days from now")
+    device = _device(flat_id)
+    if device.mode == "opt_out":
+        raise HttpError(409, "this flat has opted out of GridGuard scheduling")
+    if len(_active_requests(flat_id, now)) >= MAX_ACTIVE_REQUESTS:
+        raise HttpError(429, f"at most {MAX_ACTIVE_REQUESTS} active requests per flat")
+    aws.table("requests").put_item(Item=aws.to_ddb(req.to_dict()))
+    aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "new_request", "flat_id": flat_id})
+    return _resp(201, {"request": req.to_dict(), "status": "scheduling"})
+
+
+def get_my_plan(event, who):
+    flat_id = _target_flat(who, _query(event).get("flat_id"))
+    now = mv.utc_now()
+    device = _device(flat_id)
+    requests = sorted(_active_requests(flat_id, now), key=lambda r: r["ready_by"])
+    t = aws.latest_item("telemetry", "flat_id", flat_id)
+    alert = aws.table("alerts").get_item(Key={"flat_id": flat_id, "alert_key": "OPEN"}).get("Item")
+    target = float(requests[0]["target_c"]) if requests else float(os.environ.get("DEFAULT_TARGET_C", "55"))
+    estimate = {  # playbook #07 heating calculator, same equation as the scheduler
+        "tank_l": device.tank_l, "rated_kw": device.rated_kw, "inlet_c": INLET_C, "target_c": target,
+        "loss_factor": DEFAULT_LOSS_FACTOR,
+        "minutes": round(heating_time_s(device.tank_l, INLET_C, target, device.rated_kw) / 60, 1),
+        "kwh": round(ideal_energy_kwh(device.tank_l, INLET_C, target) * DEFAULT_LOSS_FACTOR, 2),
+    }
+    return _resp(200, {
+        "flat_id": flat_id, "device": device.to_dict(), "plan": _latest_plan(flat_id), "requests": requests,
+        "status": ({k: v for k, v in aws.from_ddb(t).items() if k != "expires_at"} if t else None),
+        "alert": aws.from_ddb(alert) if alert else None, "heating_estimate": estimate,
+    })
+
+
+def get_metrics(event, who):
+    now = mv.utc_now()
+    summary = mv.summarize_benchmark(aws.from_ddb(aws.scan_all("metrics")))
+    out: dict[str, Any] = {"generated_at": to_iso(now),
+                           "limits": {"planning_budget_kw": PLANNING_BUDGET_KW, "ceiling_kw": CEILING_KW},
+                           "building": _building_now(), "benchmark": summary}
+    if who["role"] != "admin":
+        return _resp(200, out)
+
+    alerts = _open_alerts()
+    alert_flats = {a["flat_id"] for a in alerts}
+    since = now - timedelta(hours=TRACE_HOURS)
+    since_iso = to_iso(since)
+    devices = [Device.from_dict(aws.from_ddb(d)) for d in aws.scan_all("devices")]
+
+    def rows_since(pk):
+        return [aws.from_ddb(r) for r in aws.table("telemetry").query(
+            KeyConditionExpression="flat_id = :p AND #t >= :since", ExpressionAttributeNames={"#t": "timestamp"},
+            ExpressionAttributeValues={":p": pk, ":since": since_iso}).get("Items", [])]
+
+    flat_rows, twin = {}, []
+    for d in sorted(devices, key=lambda d: d.flat_id):
+        rows = rows_since(d.flat_id)
+        flat_rows[d.flat_id] = rows
+        last = max(rows, key=lambda r: r["timestamp"]) if rows else None
+        twin.append({"flat_id": d.flat_id, "mode": d.mode, "plan_version": d.plan_version,
+                     "tank_l": d.tank_l, "rated_kw": d.rated_kw,
+                     "state": last["state"] if last else "no_data", "kw": last["kw"] if last else 0.0,
+                     "last_seen": last["timestamp"] if last else None, "alert": d.flat_id in alert_flats})
+    out.update(open_alerts=alerts, twin=twin,
+               load_trace=mv.load_trace(flat_rows, rows_since(BUILDING_ID), since, now))
+    if _query(event).get("report") in ("1", "true"):
+        out["report"] = report.generate(report.build_facts(summary, alerts, PLANNING_BUDGET_KW, CEILING_KW, TARIFF))
+    return _resp(200, out)
+
+
+def post_demo(event, who):
+    _require_admin(who)
+    body = _body(event)
+    action, flat_id = body.get("action"), body.get("flat_id")
+    if action not in DEMO_ACTIONS:
+        raise HttpError(400, f"action must be one of {sorted(DEMO_ACTIONS)}")
+    if action in DEMO_ACTIONS_NEED_FLAT and not (isinstance(flat_id, str) and FLAT_ID_RE.match(flat_id)):
+        raise HttpError(400, f"{action} needs a valid flat_id")
+    if action == "replan":
+        aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "demo"})
+    else:
+        msg = {"action": action, "issued_at": to_iso(mv.utc_now())}
+        if action in DEMO_ACTIONS_NEED_FLAT:
+            msg["flat_id"] = flat_id
+        aws.publish("gridguard/demo", msg)
+    return _resp(202, {"accepted": action})
+
+
+ROUTES = {"POST /requests": post_requests, "GET /my-plan": get_my_plan,
+          "GET /metrics": get_metrics, "POST /demo": post_demo}
+
+
+def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
+    route = ROUTES.get(event.get("routeKey", ""))
+    try:
+        if route is None:
+            raise HttpError(404, "not found")
+        return route(event, principal(event))
+    except HttpError as e:
+        return _resp(e.status, {"error": e.message})
+    except Exception:  # noqa: BLE001 — never leak internals to clients
+        log.exception("unhandled error on %s", event.get("routeKey"))
+        return _resp(500, {"error": "internal error"})
