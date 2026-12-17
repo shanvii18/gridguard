@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git pull*)", "Bash(git status*)", "Bash(git log*)", "Bash(git diff*)", "Bash(git fetch*)",
+      "Bash(git add*)", "Bash(git commit*)", "Bash(git push origin main)", "Bash(git push)",
+      "Bash(.venv/Scripts/python *)", "Bash(.venv/bin/python *)",
+      "Bash(npm ci*)", "Bash(npm run build*)", "Bash(npm run dev*)",
+      "Bash(sam validate*)", "Bash(sam build*)", "Bash(sam deploy*)",
+      "Bash(aws login*)", "Bash(aws configure*)", "Bash(aws sts get-caller-identity*)",
+      "Bash(aws cloudformation describe-*)", "Bash(aws cloudformation list-*)",
+      "Bash(aws cloudformation wait *)", "Bash(aws cloudformation execute-change-set *)",
+      "Bash(aws dynamodb query *)", "Bash(aws dynamodb scan *)", "Bash(aws dynamodb get-item *)",
+      "Bash(aws logs *)", "Bash(aws iot describe-endpoint*)",
+      "Bash(aws lambda get-*)", "Bash(aws lambda list-*)",
+      "Bash(aws amplify get-*)", "Bash(aws amplify list-*)",
+      "PowerShell(git pull*)", "PowerShell(git status*)", "PowerShell(git log*)", "PowerShell(git diff*)",
+      "PowerShell(.venv/Scripts/python *)", "PowerShell(.venv\\Scripts\\python *)",
+      "PowerShell(sam validate*)", "PowerShell(sam build*)", "PowerShell(sam deploy*)",
+      "PowerShell(aws sts get-caller-identity*)", "PowerShell(aws cloudformation describe-*)",
+      "PowerShell(aws cloudformation wait *)", "PowerShell(aws cloudformation execute-change-set *)",
+      "PowerShell(aws dynamodb query *)", "PowerShell(aws logs *)"
+    ],
+    "deny": [
+      "Bash(aws *delete*)", "Bash(aws *remove*)", "Bash(aws *terminate*)", "Bash(sam delete*)",
+      "Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force*)", "Bash(git reset --hard*)",
+      "Bash(rm -rf *)",
+      "PowerShell(aws *delete*)", "PowerShell(aws *remove*)", "PowerShell(aws *terminate*)", "PowerShell(sam delete*)",
+      "PowerShell(git push --force*)", "PowerShell(git push -f*)", "PowerShell(git reset --hard*)"
+    ]
+  }
+}
