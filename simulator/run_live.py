@@ -290,8 +290,10 @@ class Printer:
 def run(args: argparse.Namespace) -> int:
     building = LiveBuilding(load_fleet(), seed=args.seed, fault_head_start_min=args.fault_head_start_min)
     lock = threading.Lock()
-    clock = {"now": datetime.now(timezone.utc).replace(microsecond=0)}
     update = timedelta(seconds=args.update_seconds)
+    # Each update covers the `update` seconds that END at its timestamp. Start one update back, so the first message
+    # is stamped "now" and no message is ever stamped in the future (it was ~20 s ahead of real time before).
+    clock = {"now": datetime.now(timezone.utc).replace(microsecond=0) - update}
     wait = args.update_seconds if args.step_seconds is None else args.step_seconds
 
     def sim_now() -> datetime:

@@ -144,6 +144,16 @@ def test_dry_run_end_to_end(capsys):
     assert out.count("gridguard/building ") == 6 and "stopped" in out      # 2 min × 3 updates (20 s)
 
 
+def test_live_messages_are_never_stamped_in_the_future(capsys):
+    import json
+    started = datetime.now(timezone.utc)
+    assert rl.main(["--dry-run", "--minutes", "1", "--step-seconds", "0"]) == 0
+    stamps = [json.loads(line.split(" ", 1)[1])["timestamp"] for line in capsys.readouterr().out.splitlines()
+              if line.startswith("gridguard/building ")]
+    first = datetime.fromisoformat(stamps[0].replace("Z", "+00:00"))
+    assert len(stamps) == 3 and first <= started + timedelta(seconds=1)   # was ~20 s ahead of real time
+
+
 def test_fault_fast_forward_crosses_threshold_within_two_minutes():
     """Demo fast-forward: an injected fault passes the D1 threshold within ~1 min of full power."""
     from gridguard_shared.fault import threshold_kwh
