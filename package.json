@@ -1,0 +1,12 @@
+{
+  "name": "gridguard-root",
+  "private": true,
+  "description": "Hosting shim: Amplify builds from the repo root; the React app lives in frontend/.",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "postinstall": "npm --prefix frontend ci",
+    "build": "npm --prefix frontend run build && node -e \"require('fs').cpSync('frontend/dist','dist',{recursive:true})\""
+  }
+}
