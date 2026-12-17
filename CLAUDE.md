@@ -20,14 +20,14 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | # | Feature | Code | AWS | Accept | What "done" means |
 |---|---|---|---|---|---|
 | A | AWS foundation: one SAM stack (6 tables, ingest/scheduler/API Lambdas, IoT rules, Cognito, HTTP API, budget) | ✅ | ✅ | ✅ | changeset reviewed by Shanvi → stack CREATE_COMPLETE |
-| B | Live pipeline: `simulator/run_live.py` → IoT Core → ingest Lambda → DynamoDB | ⬜ | ⬜ | ⬜ | 50 flats + building visible in `telemetry` within 1 min |
+| B | Live pipeline: `simulator/run_live.py` → IoT Core → ingest Lambda → DynamoDB | ✅ | ⬜ | ⬜ | 50 flats + building visible in `telemetry` within 1 min |
 | 5 | 50-device digital twin | ✅ | ⬜ | ⬜ | admin tower shows live states for all 50 |
 | 1 | Smart pre-heat (ready-by → slots) | ✅ | ⬜ | ⬜ | request → plan + command on `gridguard/cmd/F07` within 10 s |
 | 2 | Recurring routines (presets) | ✅ | ⬜ | ⬜ | weekday routine plans the next IST weekday |
 | 3 | Dynamic load balancing | ✅ | ⬜ | ⬜ | pump ON → replan in seconds, load stays ≤ 68 kW |
 | 4 | Automatic fairness (EDF + rotation, no credits) | ✅ | ⬜ | ⬜ | infeasible flat gets ETA; delays rotate in benchmark |
 | 10 | Fault detection | ✅ | ⬜ | ⬜ | inject fault → one open alert in admin view; clears on idle |
-| 9 | Offline & opt-in & capacity-aware override | ⬜ sim side | ⬜ | ⬜ | disconnect → cached plan runs; reconnect → replan; opt-out/in works; Heat now respects budget |
+| 9 | Offline & opt-in & capacity-aware override | ✅ | ⬜ | ⬜ | disconnect → cached plan runs; reconnect → replan; opt-out/in works; Heat now respects budget |
 | 6 | Live comparison (3 modes) | ✅ | ⬜ | ⬜ | benchmark uploaded; admin chart shows 3 modes |
 | 8 | Impact metrics (peak, min above limit, on-time, kWh, cost) | ✅ | ⬜ | ⬜ | same as 6, with ₹ at the scenario tariff |
 | 12 | Privacy + 100-morning benchmark | ✅ | ⬜ | ⬜ | resident token can't read another flat (403); 100 mornings uploaded |
@@ -179,7 +179,8 @@ Telemetry `energy_kwh` = energy used in the **current heating cycle** (resets ea
 ## Repo layout
 ```
 shared/gridguard_shared/  contract, physics, fault (D1), scheduler interface (Manas), aws helpers (Lambda layer)
-simulator/                Manas: model.py (physics + 3 modes), benchmark.py (100 mornings), devices.json (fleet)
+simulator/                Manas: model.py (physics + 3 modes), benchmark.py (100 mornings), devices.json (fleet),
+                          run_live.py (live MQTT runner: telemetry/building, cmd cache, demo actions, offline local budget)
 backend/ingest/           Shanvi: ingest Lambda (telemetry + building load → DynamoDB, fault alerts, replan trigger)
 backend/scheduler/        Shanvi: scheduler Lambda wiring (versioning, plans, IoT commands)
 backend/api/              Shanvi: API Lambda, metrics view, Bedrock report (unit-aware number validation)
