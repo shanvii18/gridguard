@@ -34,7 +34,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | 7 | Heating calculator (editable) | ✅ | ⬜ | ⬜ | on the live site |
 | L | Login + onboarding (D5, revised) | ✅ | ⬜ | ⬜ | sign up → code → straight into own flat's resident view; admin can switch to "Resident view" of any flat |
 | 11 | Bedrock report + template fallback | ✅ | ⬜ | ⬜ | template works now; Bedrock only if the support case unblocks it (optional) |
-| H | Amplify Hosting live link (no DEMO banner) | ✅ | ⬜ | ⬜ | `main.<id>.amplifyapp.com` shows live data |
+| H | Amplify Hosting live link (no DEMO banner) | ✅ | ✅ | ⬜ | `main.<id>.amplifyapp.com` shows live data |
 | V | Video ≤ 2:55 (script below) | ⬜ | — | ⬜ | unlisted YouTube link opens signed-out |
 | W | Writeup + README | draft (`docs/writeup.md`) | — | ⬜ | submitted |
 | P1 | Predictive overload / urgent hot water / cold-wave | ⬜ | ⬜ | ⬜ | **only after P0 freeze** |
