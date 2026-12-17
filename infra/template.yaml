@@ -262,7 +262,7 @@ Resources:
       Handler: scheduler_handler.handler
       Layers: [!Ref SharedLayer]
       Timeout: 60
-      MemorySize: 512
+      MemorySize: 256
       Environment:
         Variables:
           TABLE_DEVICES: !Ref DevicesTable
@@ -382,7 +382,7 @@ Resources:
       Handler: api_handler.handler
       Layers: [!Ref SharedLayer]
       Timeout: 25
-      MemorySize: 512
+      MemorySize: 256
       Environment:
         Variables:
           TABLE_DEVICES: !Ref DevicesTable

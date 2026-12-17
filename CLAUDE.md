@@ -10,33 +10,36 @@
 - What we sell: coordinated pre-heating, comfort and building-level demand control. **Not a booking or penalty app.**
 - Residents specify *when* hot water is needed; GridGuard chooses *when to energize* each geyser.
 - Team: **Shanvi Verma** (leader) · **Manas Mishra**. The playbook's ownership split (Shanvi: AWS/UI/Bedrock/deploy; Manas: simulator/physics/scheduler/fault/benchmark) records who answers for what in the writeup.
-- **How we actually work: by time slot, not by feature.** Shanvi works mornings/afternoons, Manas works nights. Whoever is on slot picks up the **next open task in the Day plan** below, whatever the feature. Each slot: start with `git pull` + read this file + the latest Handoff Log entry; end with tests green, commit, push, and a new Handoff Log entry.
+- **How we actually work: by time slot, not by feature.** Shanvi works mornings/afternoons, Manas works nights. Whoever is on slot picks up the **next open feature in the Feature tracker** below, whatever it is. Each slot: start with `git pull` + read this file + the latest Handoff Log entry; end with tests green, commit, push, and a new Handoff Log entry.
 
-## Day plan (Dec 17–20, IST). Tick tasks off here as they are done.
-Slots: ☀ = Shanvi (morning + afternoon) · ☾ = Manas (night). Hard deadline: form closes **Sun Dec 20, midnight**; we submit by **Dec 20, 21:00** (3 h buffer).
-**Gate:** if no AWS account works by **Dec 19, 09:00**, switch to Plan B (local AWS SAM CLI + DynamoDB Local) after asking the organizers in writing whether it counts.
+## Feature tracker (work feature by feature, not person by person)
+Whoever is on slot takes the **first feature that is not ✅**, finishes it (code → AWS → acceptance check), ticks it, commits, pushes (diff shown to Shanvi first) and writes a Handoff Log line.
+Legend: **Code** = built + pytest green locally · **AWS** = running in account 651943402297 · **Accept** = playbook slide 15 check passed on AWS.
+Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:00**. P0 freeze: **Dec 19, midnight**.
 
-**Thu Dec 17**
-- ☀ ✅ foundation, API, scheduler, simulator, benchmark, UI redesign, onboarding (D5–D7).
-- ☀ [~] AWS account: both accounts created, still pending AWS verification ("2 hours to 2 days"). Manas emailed support (Dec 16 night); Shanvi opened a Support case and is chatting with an agent (Dec 17). Test: if DynamoDB → Create table works, the account is usable; deploy without waiting for Bedrock (template fallback covers it). Still to do: message organizers (credits form + Plan B question).
-- ☀ [ ] Vercel preview of `frontend/` (demo data, internal only). ✅ SheerID student verification done (both).
-- ☾ [ ] Review scheduler/simulator/benchmark (tune, don't rewrite). Build `simulator/run_live.py`: MQTT to IoT Core (telemetry + building every step and on pump switch), cmd cache with stale-version rejection, `valid_until` → defer, demo actions (pump, fault, disconnect/reconnect with a conservative local budget). Unit-test it without AWS.
+| # | Feature | Code | AWS | Accept | What "done" means |
+|---|---|---|---|---|---|
+| A | AWS foundation: one SAM stack (6 tables, ingest/scheduler/API Lambdas, IoT rules, Cognito, HTTP API, budget) | ✅ | ⬜ | ⬜ | changeset reviewed by Shanvi → stack CREATE_COMPLETE |
+| B | Live pipeline: `simulator/run_live.py` → IoT Core → ingest Lambda → DynamoDB | ⬜ | ⬜ | ⬜ | 50 flats + building visible in `telemetry` within 1 min |
+| 5 | 50-device digital twin | ✅ | ⬜ | ⬜ | admin tower shows live states for all 50 |
+| 1 | Smart pre-heat (ready-by → slots) | ✅ | ⬜ | ⬜ | request → plan + command on `gridguard/cmd/F07` within 10 s |
+| 2 | Recurring routines (presets) | ✅ | ⬜ | ⬜ | weekday routine plans the next IST weekday |
+| 3 | Dynamic load balancing | ✅ | ⬜ | ⬜ | pump ON → replan in seconds, load stays ≤ 68 kW |
+| 4 | Automatic fairness (EDF + rotation, no credits) | ✅ | ⬜ | ⬜ | infeasible flat gets ETA; delays rotate in benchmark |
+| 10 | Fault detection | ✅ | ⬜ | ⬜ | inject fault → one open alert in admin view; clears on idle |
+| 9 | Offline & opt-in & capacity-aware override | ⬜ sim side | ⬜ | ⬜ | disconnect → cached plan runs; reconnect → replan; opt-out/in works; Heat now respects budget |
+| 6 | Live comparison (3 modes) | ✅ | ⬜ | ⬜ | benchmark uploaded; admin chart shows 3 modes |
+| 8 | Impact metrics (peak, min above limit, on-time, kWh, cost) | ✅ | ⬜ | ⬜ | same as 6, with ₹ at the scenario tariff |
+| 12 | Privacy + 100-morning benchmark | ✅ | ⬜ | ⬜ | resident token can't read another flat (403); 100 mornings uploaded |
+| 7 | Heating calculator (editable) | ✅ | ⬜ | ⬜ | on the live site |
+| L | Login + onboarding (D5) | ✅ | ⬜ | ⬜ | sign up → code → admin approves → resident view |
+| 11 | Bedrock report + template fallback | ✅ | ⬜ | ⬜ | template works now; Bedrock only if the support case unblocks it (optional) |
+| H | Amplify Hosting live link (no DEMO banner) | ✅ | ⬜ | ⬜ | `main.<id>.amplifyapp.com` shows live data |
+| V | Video ≤ 2:55 (script below) | ⬜ | — | ⬜ | unlisted YouTube link opens signed-out |
+| W | Writeup + README | ⬜ | — | ⬜ | submitted |
+| P1 | Predictive overload / urgent hot water / cold-wave | ⬜ | ⬜ | ⬜ | **only after P0 freeze** |
 
-**Fri Dec 18: AWS day**
-- ☀ [ ] `docs/aws-keys-checklist.md` §1–5: credentials, `sam deploy`, outputs → `.env`, IoT cert, smoke tests (telemetry in DynamoDB, building replan, alert). **Day gate: telemetry stored + load chart live.**
-- ☀ [ ] §6–9: seed devices, upload benchmark (`scripts/upload_metrics.py`), first admin user, Bedrock model access, Amplify Hosting link. Website shows live data (no DEMO banner).
-- ☾ [ ] Run `run_live.py` against AWS for 1–2 h: plans arrive, budget held, pump → replan within seconds, fault → alert, disconnect → cached plan, reconnect → replan. Fix bugs; log numbers in the Handoff Log.
-
-**Sat Dec 19: acceptance + story**
-- ☀ [ ] Go through playbook slide 15 acceptance checks for all 12 P0 features on AWS; fix gaps. Resident sign-up → approve → plan, end to end.
-- ☀ [ ] Write the video script (below) and draft the writeup (below). Architecture diagram (AWS services + data flow).
-- ☾ [ ] **P0 freeze by midnight.** Only then P1 (predictive overload label, urgent hot water within budget, cold-wave adjustment) if time. Do a full dry-run of the video flow and note anything slow or ugly.
-
-**Sun Dec 20: video + writeup + submit**
-- ☀ 09–12 [ ] Record: OBS Studio (free), 1440×900 or 1920×1080, browser zoom 100 %, notifications off. Record each scene separately; 2–3 takes each.
-- ☀ 12–16 [ ] Edit (Clipchamp, built into Windows): cut, voice-over or captions, keep **≤ 2:55**. Upload to YouTube **unlisted**; open the link in a signed-out/incognito window.
-- ☀ 16–19 [ ] Final writeup + README (results table, architecture, how to run, credits, AI tools). Repo public, no secrets (`git status`, scan).
-- ☀ by 21:00 [ ] Submit the form (repo + video + writeup). Screenshot the confirmation. Leave AWS running until judging ends (budget alert on).
+**AWS working rules (Shanvi's, binding for every session):** CLI default profile = IAM user `shanvi` (`aws login`; if expired, ask her to run it). Free plan only, never suggest upgrades or touch billing. **Ask before every `aws`/`sam deploy` command** and say what it does + its free-tier/cost note. Never print or commit credentials. Names start with `gridguard-`. Never delete/destroy/overwrite anything in AWS or git (no `delete-*`, no force push) without a separate explicit ask. No EC2/NAT/RDS/Bedrock or Marketplace subscriptions/provisioned capacity; DynamoDB on-demand; Lambda memory ≤ 256 MB; ≤ 50 IoT things. Don't leave the simulator running unattended (≈73k messages and Lambda calls a day).
 
 **Video (≤ 3:00, AWS visible, never the DEMO banner)**
 0:00 problem (morning peak ≈ 90 kW vs a 72 kW supply) · 0:15 what GridGuard does + AWS architecture (5 s) · 0:30 resident sets ready-by → plan + ETA · 0:55 admin control room: building lights up under the 68 kW line; pump ON → replan in seconds (flash IoT Core test client / CloudWatch log) · 1:25 inject fault → alert (flash DynamoDB alerts item) · 1:50 disconnect → cached schedule, reconnect → replan · 2:15 100-morning comparison + Bedrock summary (numbers verified) · 2:40 privacy (resident sees only own flat) + "modelled, not measured" · 2:50 close.
