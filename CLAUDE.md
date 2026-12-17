@@ -21,8 +21,8 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 |---|---|---|---|---|---|
 | A | AWS foundation: one SAM stack (6 tables, ingest/scheduler/API Lambdas, IoT rules, Cognito, HTTP API, budget) | ✅ | ✅ | ✅ | changeset reviewed by Shanvi → stack CREATE_COMPLETE |
 | B | Live pipeline: `simulator/run_live.py` → IoT Core → ingest Lambda → DynamoDB | ✅ | ✅ | ✅ | 50 flats + building visible in `telemetry` within 1 min |
-| 5 | 50-device digital twin | ✅ | ⬜ | ⬜ | admin tower shows live states for all 50 |
-| 1 | Smart pre-heat (ready-by → slots) | ✅ | ⬜ | ⬜ | request → plan + command on `gridguard/cmd/F07` within 10 s |
+| 5 | 50-device digital twin | ✅ | ✅ | ✅ | admin tower shows live states for all 50 |
+| 1 | Smart pre-heat (ready-by → slots) | ✅ | ✅ | ⬜ | request → plan + command on `gridguard/cmd/F07` within 10 s |
 | 2 | Recurring routines (presets) | ✅ | ⬜ | ⬜ | weekday routine plans the next IST weekday |
 | 3 | Dynamic load balancing | ✅ | ⬜ | ⬜ | pump ON → replan in seconds, load stays ≤ 68 kW |
 | 4 | Automatic fairness (EDF + rotation, no credits) | ✅ | ⬜ | ⬜ | infeasible flat gets ETA; delays rotate in benchmark |
@@ -39,7 +39,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | W | Writeup + README | draft (`docs/writeup.md`) | — | ⬜ | submitted |
 | P1 | Predictive overload / urgent hot water / cold-wave | ⬜ | ⬜ | ⬜ | **only after P0 freeze** |
 
-**AWS working rules (Shanvi's, binding for every session):** CLI default profile = IAM user `shanvi` (`aws login`; if expired, ask her to run it). Free plan only, never suggest upgrades or touch billing. **Ask before every `aws`/`sam deploy` command** and say what it does + its free-tier/cost note. Never print or commit credentials. Names start with `gridguard-`. Never delete/destroy/overwrite anything in AWS or git (no `delete-*`, no force push) without a separate explicit ask. No EC2/NAT/RDS/Bedrock or Marketplace subscriptions/provisioned capacity; DynamoDB on-demand; Lambda memory ≤ 256 MB; ≤ 50 IoT things. Don't leave the simulator running unattended (updates every 20 s ≈ 220k messages and Lambda calls a day); live runs are 10 min max unless Shanvi asks. The simulator's demo fault fast-forward (on by default) starts an injected fault 1 min short of the alert threshold; the admin UI labels it.
+**AWS working rules (Shanvi's, binding for every session):** one shared AWS account (Shanvi's, us-east-1). Each member uses **their own IAM user** in it as the CLI `default` profile (Shanvi: `shanvi`; Manas: the IAM user Shanvi created for him). If the session/keys expire, ask the person on slot to run `aws login` (or `aws configure`). Free plan only, never suggest upgrades or touch billing. **Ask before every `aws`/`sam deploy` command** and say what it does + its free-tier/cost note. Never print or commit credentials. Names start with `gridguard-`. Never delete/destroy/overwrite anything in AWS or git (no `delete-*`, no force push) without a separate explicit ask. No EC2/NAT/RDS/Bedrock or Marketplace subscriptions/provisioned capacity; DynamoDB on-demand; Lambda memory ≤ 256 MB; ≤ 50 IoT things. Don't leave the simulator running unattended (updates every 20 s ≈ 220k messages and Lambda calls a day); live runs are 10 min max unless Shanvi asks. The simulator's demo fault fast-forward (on by default) starts an injected fault 1 min short of the alert threshold; the admin UI labels it.
 
 **Video (≤ 3:00, AWS visible, never the DEMO banner)**
 0:00 problem (morning peak ≈ 90 kW vs a 72 kW supply) · 0:15 what GridGuard does + AWS architecture (5 s) · 0:30 resident sets ready-by → plan + ETA · 0:55 admin control room: building lights up under the 68 kW line; pump ON → replan in seconds (flash IoT Core test client / CloudWatch log) · 1:25 inject fault → alert (flash DynamoDB alerts item) · 1:50 disconnect → cached schedule, reconnect → replan · 2:15 100-morning comparison + Bedrock summary (numbers verified) · 2:40 privacy (resident sees only own flat) + "modelled, not measured" · 2:50 close.
@@ -124,11 +124,15 @@ Packages (`requirements-dev.txt`): `pytest` (tests), `boto3` (AWS SDK), `awsiots
 
 ### Local config (never committed)
 - `cp .env.example .env`, then fill in values locally. `.env` is gitignored.
-- AWS credentials: `aws configure --profile gridguard` (region `us-east-1`). Check: `aws sts get-caller-identity --profile gridguard`.
-- IoT certificates go in `certs/` (gitignored). Share them privately only, never in Git or chat.
+- AWS credentials: your own IAM user in the shared account as the **default** profile: `aws login` (or `aws configure`, region `us-east-1`). Check: `aws sts get-caller-identity` → must show your own IAM user. Scripts use `--profile default`.
+- IoT certificates go in `certs/` (gitignored): `sim.cert.pem`, `sim.private.key`, `AmazonRootCA1.pem`. Shanvi shares them privately (WhatsApp DM / zip), never in Git or chat. Never create a second simulator certificate without asking.
+- `.env` IoT lines (not secrets): `IOT_ENDPOINT=a3gs21txe4v464-ats.iot.us-east-1.amazonaws.com`, `IOT_CLIENT_ID=gridguard-sim-01` (Manas: use `gridguard-sim-02`), `IOT_CERT_PATH=./certs/sim.cert.pem`, `IOT_PRIVATE_KEY_PATH=./certs/sim.private.key`, `IOT_ROOT_CA_PATH=./certs/AmazonRootCA1.pem`.
+- **Only one simulator at a time.** Two running simulators would fight over the same 50 flats. Before starting one, ask the other member.
+- Live AWS values (public, already in the website): API `https://0yq7hjzzi7.execute-api.us-east-1.amazonaws.com` · Cognito pool `us-east-1_l1gWHfqY0` · client `7egikerdcb2d5lia9hkuc4mqrb` · site https://gridguard.amplify.app · stack `gridguard-dev`.
 - Full first-deploy steps: [docs/aws-keys-checklist.md](docs/aws-keys-checklist.md).
 
 ### Change log (newest first; record every new requirement here)
+- 2026-12-17 night (Shanvi): no new installs. Manas now works in Shanvi's AWS account with his own IAM user (default profile). Simulator updates every 20 s; `scripts/seed_morning.py` added (boto3, already in requirements).
 - 2026-12-17 (Shanvi): no new installs. New Lambda `gridguard-dev-onboarding` (Cognito Post Confirmation trigger, 128 MB) needs a `sam deploy`. Root `package.json` is only a hosting shim for Amplify (builds `frontend/`).
 - 2026-12-17 (Shanvi): no new installs. Frontend loads fonts (Instrument Serif, Geist, Geist Mono) from Google Fonts at runtime (OFL licence, credited in `frontend/README.md`). Benchmark: `.venv/Scripts/python simulator/benchmark.py` (≈15 s, writes gitignored `results/`).
 - 2026-12-17 (Shanvi): frontend Node deps (`cd frontend && npm ci`): react 19, recharts 3, aws-amplify 6, vite 8. New env var `VITE_USE_MOCK` in `.env.example`.
@@ -250,6 +254,28 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
+### 2026-12-17 21:00 IST — Shanvi (Day 1, night) → Manas  ← READ THIS FIRST
+**Where we are (everything is on GitHub `main`; run `git pull` now).**
+- **Live on AWS (us-east-1, stack `gridguard-dev`, UPDATE_COMPLETE):** 6 DynamoDB tables, Lambdas ingest / scheduler / api / onboarding, IoT thing+policy+2 rules, Cognito (admin + resident groups, self sign-up, password 6+ chars with upper/lower/number/special), HTTP API, EventBridge 5-min tick. Website live at **https://gridguard.amplify.app** (Amplify, auto-deploys on every push to `main`; real AWS data, no DEMO banner).
+- **Seeded:** 50 devices in `gridguard-dev-devices` (F13, F37 opted out). 30 one-off morning requests from `scripts/seed_morning.py` (they expire by themselves once their ready-by passes).
+- **Admins:** `24cd3037@rgipt.ac.in` (Shanvi) and **`23ev3016@rgipt.ac.in` (Manas)**. Manas: Cognito emailed you a temporary password; sign in on the site and set your own. If the email never came, ask Shanvi (never share passwords in chat or Git).
+- **Live tests done today:** feature A ✅, B ✅ (50 flats + building in DynamoDB within 1 min), 5 ✅ (admin tower shows live states of all 50), 1 on AWS ✅ (30 requests → plans → `cmd` accepted by the simulator within seconds; 19–20 geysers heated at 60–62 kW, never above 68). Still to accept live: 1 (UI request on F07 within 10 s), 2, 3, 4, 10, 9, 6/8/12 (`scripts/upload_metrics.py` not run yet), 7, L, 11, H.
+- **Admin demo controls (new):** every button opens a live step list that ticks only when AWS data proves the step (pump meter → capacity → replan → ≤68 kW; fault energy bar → alert; offline → cached plans; reconnect → replan). The tower shows a pump house, replan sweep, red fault ring, CLOUD OFFLINE veil, and a LIVE / "no live data" badge. Code: `frontend/src/components/ActionFeed.jsx`, `Tower.jsx`, `AdminView.jsx`.
+- **Simulator changes (`simulator/run_live.py`, Manas please review):** updates every **20 s** in real time (was 60 s); `inject_fault` has a **demo fast-forward** (starts 1 min short of the D1 threshold, `--fault-head-start-min 0` turns it off; the UI labels it honestly). A real stuck thermostat is caught 8–14 min after a normal cycle.
+- **Fix committed, NOT deployed yet:** `cloud_reconnect` and admin `replan` now make the scheduler **resend each flat's current valid plan** (same version, `"resend": true`). Needed because a restarted simulator had no plans (the cloud only publishes changed plans). Needs one `sam deploy` (only api + scheduler Lambda code changes). Tests: `tests/test_scheduler_handler.py`.
+- **Tests:** 223 pytest pass; `sam validate --lint`, `sam build`, `vite build` pass.
+
+**Manas, start of your slot, in this order:**
+1. `git pull`, then read this whole file (rules, AWS rules, decisions D1–D7, data contract).
+2. Setup & requirements: Python 3.11 `.venv` + `requirements-dev.txt`, Node 20+ (`cd frontend && npm ci`), AWS CLI v2, SAM CLI. Run `.venv/Scripts/python -m pytest -q` → all green.
+3. AWS: `aws login` (or `aws configure`) with **your own IAM user** in Shanvi's account, region `us-east-1`. Check `aws sts get-caller-identity`. Follow the AWS working rules above (ask before every `aws`/`sam` command, free plan only, never delete).
+4. `.env`: `cp .env.example .env`, fill the IoT lines from "Local config" (use `IOT_CLIENT_ID=gridguard-sim-02`). Get `certs/` from Shanvi privately.
+5. Sign in on https://gridguard.amplify.app as admin.
+6. Then take the next open tracker items: (a) `sam deploy` the resend fix (preview → execute, with the person's OK); (b) 10-min live test: start the simulator → press **Replan now** → inject fault F07 (alert in ~1–2 min) → pump ON/OFF → disconnect/reconnect → Resident view F07 → tick 1, 3, 10, 9 if they pass; (c) review/tune `scheduler.py`, `model.py`, `benchmark.py`, `run_live.py` (don't rewrite); (d) `scripts/upload_metrics.py` after `simulator/benchmark.py` → features 6, 8, 12.
+7. End of slot: tests green, commit, push (show the diff to the person first), new Handoff Log entry here, update the tracker.
+
+**Cost guard:** simulator runs are 10 min max unless asked; it sends ~51 messages every 20 s. Never leave it running. Only one simulator at a time.
+
 ### 2026-12-17 — Shanvi (Day 1, evening) → Manas
 - Shanvi decided to have her session build a first version of Manas's parts so the full demo runs early. **Manas: please review, test and tune them. Don't rewrite them from scratch.** All are covered by tests (`pytest` must stay green).
   - `shared/gridguard_shared/scheduler.py`: greedy EDF scheduler (D7), plan lock, safety replans, max two segments, infeasible → ETA, cancellation, fairness via `delay_debt` + daily rotation. Tests: `tests/test_scheduler_core.py`.
