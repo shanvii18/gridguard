@@ -4,6 +4,7 @@ import { usePoll } from '../usePoll'
 import { fmtDate, fmtDateTime, fmtTime, nextIstOccurrence, toUtcIso } from '../time'
 import StatePill from './StatePill'
 import { Bolt, Flame } from './icons'
+import { LIVE_SECONDS } from './ActionFeed'
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const DAY_LABEL = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
@@ -22,9 +23,17 @@ function repeatText(days) {
 }
 
 /** Tank fill = share of this cycle's modelled energy already delivered (telemetry energy_kwh ÷ estimate). */
+// The last telemetry counts as "now" only while the geyser (or simulator) keeps reporting.
+// Without this, a stopped simulator left the page saying "Heating now" for hours.
+function liveStatus(data) {
+  const st = data.status
+  if (!st?.timestamp) return null
+  return (Date.now() - new Date(st.timestamp).getTime()) / 1000 <= LIVE_SECONDS ? st : null
+}
+
 function progress(data) {
   const est = data.heating_estimate
-  const st = data.status
+  const st = liveStatus(data)
   const segs = (data.plan?.segments || []).filter((s) => s.status !== 'cancelled')
   const now = Date.now()
   if (st?.state === 'heating' || st?.state === 'override') return Math.min(1, (st.energy_kwh || 0) / est.kwh)
@@ -89,11 +98,15 @@ function Timeline({ segs, ready }) {
 
 function Hero({ data }) {
   const plan = data.plan
-  const segs = (plan?.segments || []).filter((s) => s.status !== 'cancelled')
+  const planned = (plan?.segments || []).filter((s) => s.status !== 'cancelled')
   const next = data.requests?.[0]
+  // A plan whose every window has ended, with no request left, is history: ask for the next time instead.
+  const over = !next && planned.length > 0 && planned.every((s) => new Date(s.end).getTime() <= Date.now())
+  const segs = over ? [] : planned
   const est = data.heating_estimate
   const frac = progress(data)
-  const heating = data.status?.state === 'heating'
+  const st = liveStatus(data)
+  const heating = st?.state === 'heating'
   const optedOut = data.device.mode === 'opt_out'
   const ready = plan?.infeasible ? plan.eta : next?.ready_by || plan?.ready_at
 
@@ -102,7 +115,7 @@ function Hero({ data }) {
       <div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <div className="eyebrow">Flat {data.flat_id} · {data.device.tank_l} L · {data.device.rated_kw} kW geyser</div>
-          {data.status && <StatePill state={optedOut ? 'opt_out' : data.status.state} />}
+          {(optedOut || st) && <StatePill state={optedOut ? 'opt_out' : st.state} />}
         </div>
         {optedOut ? (
           <>
@@ -112,7 +125,7 @@ function Hero({ data }) {
         ) : !segs.length ? (
           <>
             <div className="ready">{next ? <>Planning your <em style={{ color: 'var(--heat)' }}>hot water…</em></> : <>When do you need <em style={{ color: 'var(--heat)' }}>hot water?</em></>}</div>
-            <p className="lede">{next ? 'GridGuard is fitting your request into the building budget. Your heating window appears here in a moment.' : 'Set a ready-by time below. GridGuard decides when to switch your geyser on.'}</p>
+            <p className="lede">{next ? 'GridGuard is fitting your request into the building budget. Your heating window appears here in a moment.' : `${over ? `Your last heat-up finished at ${fmtTime(planned[planned.length - 1].end)} IST. ` : ''}Set a ready-by time below. GridGuard decides when to switch your geyser on.`}</p>
           </>
         ) : (
           <>
