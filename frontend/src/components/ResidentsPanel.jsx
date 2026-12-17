@@ -33,7 +33,7 @@ export default function ResidentsPanel() {
     <section className="panel">
       <div className="panel-head">
         <div><div className="eyebrow">Amazon Cognito</div><h2 style={{ marginTop: 6 }}>Residents</h2>
-          <div className="sub">New sign-ups wait here until you confirm their flat.</div></div>
+          <div className="sub">Residents get their flat as soon as they sign up. Only a sign-up whose flat could not be set waits here for you.</div></div>
         {pending.length > 0 ? <span className="pill heat">{pending.length} waiting</span> : <span className="pill">{residents.length} active</span>}
       </div>
       {error && <p className="error">{error}</p>}
