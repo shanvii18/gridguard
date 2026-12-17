@@ -143,5 +143,6 @@ export function passwordProblems(pw) {
   if (!/[A-Z]/.test(pw)) out.push('an uppercase letter')
   if (!/[a-z]/.test(pw)) out.push('a lowercase letter')
   if (!/[0-9]/.test(pw)) out.push('a number')
+  if (!/[^A-Za-z0-9]/.test(pw)) out.push('a special character')
   return out
 }
