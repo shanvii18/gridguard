@@ -36,7 +36,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | 11 | Bedrock report + template fallback | ✅ | ⬜ | ⬜ | template works now; Bedrock only if the support case unblocks it (optional) |
 | H | Amplify Hosting live link (no DEMO banner) | ✅ | ⬜ | ⬜ | `main.<id>.amplifyapp.com` shows live data |
 | V | Video ≤ 2:55 (script below) | ⬜ | — | ⬜ | unlisted YouTube link opens signed-out |
-| W | Writeup + README | ⬜ | — | ⬜ | submitted |
+| W | Writeup + README | draft (`docs/writeup.md`) | — | ⬜ | submitted |
 | P1 | Predictive overload / urgent hot water / cold-wave | ⬜ | ⬜ | ⬜ | **only after P0 freeze** |
 
 **AWS working rules (Shanvi's, binding for every session):** CLI default profile = IAM user `shanvi` (`aws login`; if expired, ask her to run it). Free plan only, never suggest upgrades or touch billing. **Ask before every `aws`/`sam deploy` command** and say what it does + its free-tier/cost note. Never print or commit credentials. Names start with `gridguard-`. Never delete/destroy/overwrite anything in AWS or git (no `delete-*`, no force push) without a separate explicit ask. No EC2/NAT/RDS/Bedrock or Marketplace subscriptions/provisioned capacity; DynamoDB on-demand; Lambda memory ≤ 256 MB; ≤ 50 IoT things. Don't leave the simulator running unattended (≈73k messages and Lambda calls a day).

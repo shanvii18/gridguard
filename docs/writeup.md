@@ -1,0 +1,80 @@
+# GridGuard: hot water on time, and a building that stays within its power budget
+
+> DRAFT (Dec 17). Before submitting: fill in the links, re-check every number against the final AWS run, and
+> remove this note. Every building figure here is **modelled** (a simulated building), not measured site data.
+
+**Team Alpha (4GV9E4):** Shanvi Verma, Manas Mishra · AWS Winter Hacks 2026
+**Live app:** https://gridguard.amplify.app · **Video:** _YouTube link_ · **Code:** https://github.com/shanvii18/gridguard
+
+## The problem
+In an Indian apartment building, most storage geysers switch on in the same 30 minutes before office and
+college. A 50-flat building with a 30 kW base load and 30 geysers of 2 kW each reaches about **90 kW**, but
+its 100 kVA supply safely gives about **72 kW**. The result is tripped breakers, a stressed transformer and an
+expensive sanctioned-load upgrade. Residents don't care *when* their geyser runs; they care that the water is
+hot *when they need it*.
+
+## What we built
+GridGuard lets residents say **when** they need hot water, and decides **when each geyser heats** so the
+building stays under a 68 kW planning budget (4 kW below the 72 kW ceiling).
+
+1. **Smart pre-heat:** a ready-by time becomes computed heating slots for that flat.
+2. **Recurring routines:** daily, weekday, weekend or chosen days, in IST.
+3. **Dynamic load balancing:** when the water pump or base load changes, capacity is recomputed and the plan is redone within seconds.
+4. **Automatic fairness:** earliest deadline first; unavoidable delays rotate between flats. No credits, no penalties.
+5. **50-device digital twin:** every flat's live state (heating, queued, paused, idle, override).
+6. **Live comparison:** unmanaged vs individual timers vs GridGuard on identical mornings.
+7. **Heating calculator:** tank volume, inlet and target temperature, rated power and loss factor, all editable.
+8. **Impact metrics:** peak kW, minutes above the limit, ready-on-time %, modelled kWh and cost.
+9. **Offline and opt-in:** cached schedules keep running under a safe local budget; residents can opt out or back in; "Heat now" never bypasses the budget.
+10. **Fault detection:** a physics-based energy check flags a suspected stuck thermostat.
+11. **Admin summary:** three plain-language bullets grounded in the computed metrics, with a template fallback (Amazon Bedrock when model access is available).
+12. **Privacy and benchmark:** residents see only their own flat; 100 seeded mornings with identical inputs.
+
+## How it works
+- **Physics:** heating time `t = m × 4.186 × ΔT / P × 1.25` (loss factor). A 15 L tank from 12 to 55 °C at 2 kW takes about 28 min.
+- **Scheduler:** greedy and deadline-aware, in 5-minute slots over a 90-minute window before each ready-by time.
+  - Each slot's forecast base load plus scheduled geysers must stay ≤ 68 kW.
+  - Earliest deadline first, then the flat that was delayed most recently.
+  - At most two heating segments per flat, and a 15-minute plan lock except for safety events (pump or load jump).
+  - If a flat can't be ready in time, it gets an honest earliest-ready time (ETA) instead of a broken promise.
+- **Fault rule:** a cycle is flagged when its energy exceeds 1.3 × the physics model's energy for that tank and target, **and** the geyser is drawing ≥ 90 % of its rated power. It is rule-based, not ML, and advisory only: it never switches a geyser off.
+- **Offline:** each geyser caches a versioned plan and rejects older versions. While the cloud is unreachable, only valid cached segments run, under a conservative local budget. On reconnect, everything reports in and the cloud replans.
+
+## Where AWS fits
+| Service | What it does in GridGuard |
+|---|---|
+| AWS IoT Core | MQTT broker for 50 virtual geysers + building meter; topic rules route telemetry; plans go back on `gridguard/cmd/{flat}` |
+| AWS Lambda | Ingest (validate, store, fault check, replan trigger), Scheduler (versioned plans → IoT commands), API, Cognito onboarding trigger |
+| Amazon DynamoDB | Devices, telemetry (TTL), requests, versioned plans, metrics, alerts (on-demand) |
+| Amazon API Gateway | HTTP API with a Cognito JWT authorizer and throttling |
+| Amazon Cognito | Email sign-up, admin and resident groups; residents are bound to their flat |
+| Amazon EventBridge | Replans every 5 minutes as a safety net |
+| Amazon Bedrock | Optional admin summary from computed metrics, number-checked; deterministic template if unavailable |
+| AWS Amplify Hosting | The React web app, deployed on every push |
+| Amazon CloudWatch | Logs, fault-alert log lines, Lambda metrics |
+| AWS Budgets | Spending alert on the account |
+| AWS SAM | The whole backend as one template (`infra/template.yaml`) |
+
+## Results (modelled: 100 seeded mornings × 50 flats, identical inputs)
+| Mode | Avg peak | Worst peak | Mornings above 72 kW | Ready on time |
+|---|---|---|---|---|
+| Unmanaged | 80.3 kW | 96.3 kW | 95 / 100 | 76.7 % |
+| Individual timers | 82.2 kW | 100.4 kW | 95 / 100 | 99.1 % |
+| **GridGuard** | **67.4 kW** | **70.6 kW** | **0 / 100** | **99.1 %** |
+
+- The average morning peak is **16 % lower than unmanaged** (18 % lower than timers).
+- Energy is about the same in every mode: GridGuard shifts *when* geysers heat; it doesn't reduce how much water is heated.
+- The fault check raised **0 false alarms** across the benchmark. A stuck thermostat was flagged about **8 min (15 L) / 14 min (25 L)** after a healthy cycle would have ended.
+
+## Limits and next steps
+- Everything is simulated: virtual geysers and an assumed building (22–31 kW base load, 5 kW pump). A pilot needs smart plugs or relay modules and a real meter feed.
+- The fault rule assumes the configured inlet temperature. A very cold inlet together with a very low target can false-alarm; the cold-wave adjustment (P1) fixes this.
+- Self sign-up assigns the chosen flat immediately (a demo trade-off); a real society would verify residents.
+- Next: predictive overload warnings, urgent hot water within the budget, cold-wave adjustment, shared-bathroom batching, and hostels, PGs and hotels.
+
+## AI coding tools used
+- **Claude Code** (Anthropic): code, tests, infrastructure template and documentation, reviewed and run by the team.
+
+## Team
+- **Shanvi Verma** (lead): AWS architecture, security, IoT, Lambdas, API, Cognito, web app, deployment.
+- **Manas Mishra:** simulator, heating physics, scheduler, fault detection, benchmark.
