@@ -125,13 +125,16 @@ def test_offline_local_budget_pauses_what_does_not_fit():
     assert BUDGET_KW - 50 - 2 >= 2 * len(heating)
 
 
-def test_water_use_after_heat_up_cools_the_tank(b):
+def test_tank_stays_hot_until_the_daily_use_at_10_ist(b):
     b.on_command(cmd("F01", 1, 0, 30))
     for m in range(1, 31):
         b.step(T0 + timedelta(minutes=m))
-    assert b.geysers["F01"].temp_c > 40
-    for m in range(31, 42):
+    hot = b.geysers["F01"].temp_c
+    assert hot > 40
+    for m in range(31, 200):                       # 06:31 → 09:19 IST: still hot (only standby loss)
         b.step(T0 + timedelta(minutes=m))
+    assert b.geysers["F01"].temp_c > hot - 4
+    b.step(T0 + timedelta(minutes=240))            # 10:00 IST
     assert b.geysers["F01"].temp_c <= rl.USE_DROP_TO_C
 
 

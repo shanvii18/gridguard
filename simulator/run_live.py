@@ -49,7 +49,7 @@ from model import (  # noqa: E402
 
 DEFAULT_TARGET_C = 55.0          # the plan command carries no temperature; the scheduler plans for 55 °C by default
 OFFLINE_MARGIN_KW = 2.0          # extra safety margin for the local budget while the cloud is unreachable
-USE_AFTER_MIN = 10               # someone showers 10 min after a heating segment ends → tank refills cold
+USE_AT_IST_MINUTE = 10 * 60     # the morning's hot water is used by 10:00 IST → tanks refill cold once a day
 USE_DROP_TO_C = CONFIGURED_INLET_C + 6
 ACTIVE_STATUSES = {"scheduled", "active"}
 
@@ -81,7 +81,6 @@ class LiveBuilding:
     online: bool = True
     offline_since: datetime | None = None
     last_uncontrolled_kw: float = BASE_NIGHT_KW
-    use_at: dict[str, datetime] = field(init=False, default_factory=dict)
     log: Callable[[str], None] = print
 
     def __post_init__(self) -> None:
@@ -184,18 +183,13 @@ class LiveBuilding:
 
         telemetry = []
         ts = to_iso(now)
+        ist = now.astimezone(IST)
+        used_now = minutes > 0 and ist.hour * 60 + ist.minute == USE_AT_IST_MINUTE
         for flat, g in self.geysers.items():
             g.step(want[flat], CONFIGURED_INLET_C, minutes)
-            # water use: shortly after a planned heat-up ends, the tank is used and refills cold
-            p = self.plans.get(flat)
-            if p:
-                for s, e, st in p.segments:
-                    if st in ACTIVE_STATUSES and e <= now and flat not in self.use_at and now - e < timedelta(minutes=5):
-                        self.use_at[flat] = e + timedelta(minutes=USE_AFTER_MIN)
-            if flat in self.use_at and now >= self.use_at[flat]:
+            if used_now:                       # the morning's showers are over: tank refills with cold water
                 g.temp_c = min(g.temp_c, USE_DROP_TO_C)
                 g.satisfied = False
-                del self.use_at[flat]
             state = g.telemetry_state(queued[flat], flat in paused)
             telemetry.append({"timestamp": ts, "flat_id": flat, "kw": round(g.kw, 3), "state": state,
                               "energy_kwh": round(g.cycle_kwh, 4), "source": "simulator"})
@@ -206,7 +200,8 @@ class LiveBuilding:
         return telemetry, building
 
     def building_now(self, now: datetime) -> dict:
-        """Out-of-step BuildingLoad (pump switched): same base model, current pump state."""
+        """Out-of-step BuildingLoad (pump switched): same base model, current pump state. `now` must be later
+        than the last step's timestamp (to the second), or ingest discards it as an out-of-order message."""
         return {"timestamp": to_iso(now), "base_kw": base_kw_at(now, self.rng),
                 "pump_kw": PUMP_KW if self.pump_on else 0.0, "other_kw": 0.0, "source": "simulator"}
 
@@ -290,7 +285,9 @@ def run(args: argparse.Namespace) -> int:
                 if action:
                     print(f"demo: {action}{' ' + msg['flat_id'] if msg.get('flat_id') else ''}")
                 if action in ("pump_on", "pump_off") and building.online:
-                    net.publish("gridguard/building", building.building_now(sim_now()))   # D3: at once
+                    # D3: at once, stamped to the second so it is newer than this minute's step message
+                    at = max(datetime.now(timezone.utc).replace(microsecond=0), sim_now() + timedelta(seconds=1))
+                    net.publish("gridguard/building", building.building_now(at))
                 if action == "cloud_reconnect":
                     flush_all()
 
