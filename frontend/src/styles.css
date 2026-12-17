@@ -67,8 +67,9 @@ button, input, select { font: inherit; color: inherit; }
 .dim { color: var(--text-3); }
 .small { font-size: 13px; }
 .tiny { font-size: 11.5px; }
+/* Section labels in normal sentence case: spaced capitals everywhere read as machine-made. */
 .eyebrow {
-  font: 500 11px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3);
+  font: 500 13px/1.3 var(--sans); letter-spacing: 0; color: var(--text-3);
 }
 h1, h2, h3 { margin: 0; font-weight: 500; letter-spacing: -0.01em; }
 h2 { font-size: 15px; }
@@ -150,7 +151,7 @@ main { padding: clamp(16px, 3vw, 36px); max-width: 1440px; margin: 0 auto; displ
 .btn.block { width: 100%; padding: 12px 16px; }
 
 .field { display: grid; gap: 7px; font-size: 13px; color: var(--text-2); }
-.field > span.label { font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.field > span.label { font: 500 13px var(--sans); color: var(--text-2); }
 input[type=text], input[type=email], input[type=password], input[type=number], input[type=time], select {
   width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--ink-0);
   color: var(--text); font-size: 15px; transition: border-color .15s, box-shadow .15s;
@@ -200,7 +201,7 @@ input[type=range] { width: 100%; accent-color: var(--heat); }
 
 /* ---------- tables ---------- */
 table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
-table.data th { text-align: left; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); padding: 8px 10px; border-bottom: 1px solid var(--line); }
+table.data th { text-align: left; font: 500 12.5px var(--sans); color: var(--text-3); padding: 8px 10px; border-bottom: 1px solid var(--line); }
 table.data td { padding: 9px 10px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 13px; }
 table.data td:first-child { font-family: var(--sans); }
 table.data tr.highlight td { background: rgba(255,173,59,.06); color: var(--text); }
@@ -277,7 +278,13 @@ table.data tr.highlight td:first-child { box-shadow: inset 2px 0 0 var(--heat); 
   border: 1px solid var(--line); position: relative; overflow: hidden;
   background: radial-gradient(600px 400px at 85% 30%, rgba(255,140,40,.14), transparent 70%), var(--ink-1);
 }
-@media (max-width: 760px) { .r-hero { grid-template-columns: 1fr; } }
+/* Phone: the tank shrinks into a small row so the time picker is reachable without scrolling past it. */
+@media (max-width: 760px) {
+  .r-hero { grid-template-columns: 1fr; padding: 20px; gap: 14px; }
+  .r-hero .tank-wrap { grid-auto-flow: column; justify-content: start; align-items: center; gap: 14px; }
+  .r-hero .tank-wrap svg { width: 84px; height: auto; }
+  .r-hero .tank-cap { text-align: left; }
+}
 .r-hero .ready { font: 400 clamp(40px, 5vw, 64px)/1 var(--serif); letter-spacing: -0.01em; margin-top: 10px; }
 .r-hero .ready .t { font-family: var(--mono); font-weight: 500; font-size: clamp(64px, 9vw, 120px); letter-spacing: -0.06em; color: var(--text); text-shadow: 0 0 40px rgba(255,150,40,.25); }
 .r-hero .ready .z { font: 400 16px var(--mono); color: var(--text-3); margin-left: 6px; letter-spacing: 0; }
@@ -329,7 +336,7 @@ table.data tr.highlight td:first-child { box-shadow: inset 2px 0 0 var(--heat); 
 .hl-eyebrow {
   display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 999px;
   border: 1px solid rgba(255,173,59,.35); background: rgba(255,173,59,.07);
-  font: 500 11.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #ffd08a;
+  font: 500 13px var(--sans); color: #ffd08a;
   box-shadow: 0 0 30px -8px rgba(255,150,40,.6);
 }
 .hl-title { font: 400 clamp(42px, 6vw, 84px)/.98 var(--serif); letter-spacing: -0.02em; margin: 20px 0 0; }
@@ -418,14 +425,14 @@ table.data tr.highlight td:first-child { box-shadow: inset 2px 0 0 var(--heat); 
   .hl-tower { display: none; }
 }
 @media (max-width: 560px) {
-  .hl-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .hstat .v { font-size: 22px; }
-  .hstat { padding: 10px; }
-  .hstat .l { font-size: 10.5px; }
+  .hl-stats { grid-template-columns: 1fr; gap: 8px; }
+  .hstat { padding: 12px 14px; display: flex; align-items: baseline; gap: 14px; }
+  .hstat .v { font-size: 26px; flex: none; min-width: 4.2em; }
+  .hstat .l { font-size: 13px; margin-top: 0; }
   .peak-story { padding: 10px 8px 8px; }
   .peak-story figcaption .dim { margin-left: 0; }
   .aurora { inset: -60px -40px; }
-  .hl-eyebrow { font-size: 9.5px; letter-spacing: .08em; padding: 6px 11px; }
+  .hl-eyebrow { font-size: 12px; padding: 6px 11px; }
   .ps-tick { font-size: 12px; }
   .ps-lab { font-size: 12.5px; }
   .ps-lab.strong { font-size: 13.5px; }

@@ -134,7 +134,7 @@ function Hero({ data }) {
         ) : !segs.length ? (
           <>
             <div className="ready">{next ? <>Planning your <em style={{ color: 'var(--heat)' }}>hot water…</em></> : <>When do you need <em style={{ color: 'var(--heat)' }}>hot water?</em></>}</div>
-            <p className="lede">{next ? 'GridGuard is fitting your request into the building budget. Your heating window appears here in a moment.' : `${over ? `Your last heat-up finished at ${fmtTime(planned[planned.length - 1].end)} IST. ` : ''}Set a ready-by time below. GridGuard decides when to switch your geyser on.`}</p>
+            <p className="lede">{next ? 'GridGuard is fitting your request into the building budget. Your heating window appears here in a moment.' : `${over ? `Your last heat-up finished at ${fmtTime(planned[planned.length - 1].end)} IST. ` : ''}Pick a time just below and press Save. GridGuard decides when to switch your geyser on.`}</p>
           </>
         ) : (
           <>
@@ -203,7 +203,7 @@ function Controls({ data, onChanged, flatId }) {
 
   return (
     <section className="panel">
-      <div className="grid-2" style={{ gap: 16 }}>
+      <div style={{ display: 'grid', gap: 22 }}>
         <div>
           <div className="eyebrow">Need it sooner?</div>
           <h2 style={{ marginTop: 6 }}>Heat now</h2>
@@ -351,10 +351,11 @@ export default function ResidentView({ name, flatId }) {
             </ol>
           )}
           <Hero data={data} />
-          <Controls data={data} onChanged={refresh} flatId={flatId} />
+          {/* The time picker comes straight after the hero: it is what the page asks for. */}
           <div className="grid-2">
             <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} flatId={flatId} />
             <div className="stack">
+              <Controls data={data} onChanged={refresh} flatId={flatId} />
               <section className="panel">
                 <div className="eyebrow">Recurring routine</div>
                 <h2 style={{ marginTop: 6 }}>Your saved times</h2>
