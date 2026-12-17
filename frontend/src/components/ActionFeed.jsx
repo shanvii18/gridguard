@@ -8,7 +8,7 @@ import { fmtTime } from '../time'
   when AWS data shows it happened; otherwise it waits, and after a while says plainly what is missing.
 */
 
-export const LIVE_SECONDS = 90    // simulator sends every 60 s; silence longer than this → not running (or cloud offline)
+export const LIVE_SECONDS = 60    // simulator sends every 20 s; silence longer than this → not running (or cloud offline)
 
 const ms = (iso) => (iso ? new Date(iso).getTime() : 0)
 const secs = (a, b) => Math.max(0, Math.round((b - a) / 1000))
@@ -62,7 +62,9 @@ export const ACTIONS = {
     replanStep(),
   ] },
   replan: { title: 'Replan now', needsLive: false, steps: [replanStep('Scheduler Lambda ran on every flat')] },
-  inject_fault: { title: 'Inject stuck thermostat', needsLive: true, flat: true, steps: [
+  inject_fault: { title: 'Inject stuck thermostat', needsLive: true, flat: true,
+    note: 'Demo fast-forward: the simulator starts this geyser as if it had already been heating far past a normal cycle, so the alert shows in about a minute. In real life it is caught 8–14 min after a normal cycle would end.',
+    steps: [
     { id: 'draw', label: 'Geyser keeps drawing full power', wait: 90, check: (c) => {
       const t = flatOf(c.data, c.flat)
       return t && t.kw > 0 && ms(t.last_seen) >= c.t0 - 1000 ? { ok: true, detail: `${c.flat} at ${kw(t.kw)}, thermostat not cutting off` } : null
@@ -90,9 +92,9 @@ export const ACTIONS = {
       (c.data?.open_alerts || []).some((x) => x.flat_id === c.flat) ? null : { ok: true, detail: 'moved to alert history' } },
   ] },
   cloud_disconnect: { title: 'Disconnect cloud', needsLive: true, steps: [
-    { id: 'silent', label: 'Building goes offline (no messages reach AWS)', wait: 150, check: (c) => {
+    { id: 'silent', label: 'Building goes offline (no messages reach AWS)', wait: 120, check: (c) => {
       const age = secs(lastSeenMs(c.data), Date.now())
-      return age >= 75 ? { ok: true, detail: `silent for ${age} s` } : { ok: null, detail: `last message ${age} s ago · waiting for a missed minute` }
+      return age >= 45 ? { ok: true, detail: `silent for ${age} s` } : { ok: null, detail: `last message ${age} s ago · waiting for missed updates` }
     } },
     { id: 'cached', label: 'Geysers keep running their cached plans', check: () =>
       ({ ok: true, detail: 'only valid segments, under a safe local budget (68 kW − last known load − 2 kW)' }) },
@@ -144,7 +146,7 @@ export function startRun(action, flat, before) {
   if (def.needsLive && !live) {
     steps[0] = { ...steps[0], status: 'fail', detail: `the simulator is not running (last message ${fmtTime(new Date(lastSeenMs(before) || t0).toISOString())} IST). Start it, then try again.` }
   }
-  return { id: t0, action, flat: def.flat ? flat : null, title: def.title, t0, before, sentStep: sent, steps,
+  return { id: t0, action, flat: def.flat ? flat : null, title: def.title, note: def.note, t0, before, sentStep: sent, steps,
     finished: steps.some((s) => s.status === 'fail') }
 }
 
@@ -187,6 +189,7 @@ export default function ActionFeed({ run, onClose }) {
           </li>
         ))}
       </ol>
+      {run.note && <p className="af-note">ⓘ {run.note}</p>}
     </div>
   )
 }

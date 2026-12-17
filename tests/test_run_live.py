@@ -141,7 +141,26 @@ def test_tank_stays_hot_until_the_daily_use_at_10_ist(b):
 def test_dry_run_end_to_end(capsys):
     assert rl.main(["--dry-run", "--minutes", "2", "--step-seconds", "0"]) == 0
     out = capsys.readouterr().out
-    assert out.count("gridguard/building ") == 2 and "stopped" in out
+    assert out.count("gridguard/building ") == 6 and "stopped" in out      # 2 min × 3 updates (20 s)
+
+
+def test_fault_fast_forward_crosses_threshold_within_two_minutes():
+    """Demo fast-forward: an injected fault passes the D1 threshold within ~1 min of full power."""
+    from gridguard_shared.fault import threshold_kwh
+    b = rl.LiveBuilding(rl.load_fleet(), fault_head_start_min=1.0)
+    b.on_demo({"action": "inject_fault", "flat_id": "F07"}, T0)
+    g = b.geysers["F07"]
+    thr = threshold_kwh(g.device.tank_l, rl.CONFIGURED_INLET_C, rl.DEFAULT_TARGET_C)
+    assert g.cycle_kwh < thr
+    for k in range(1, 5):                                # four 20-second updates
+        b.step(T0 + timedelta(seconds=20 * k), 20 / 60)
+    assert g.cycle_kwh > thr and g.kw == g.device.rated_kw
+
+
+def test_fault_without_fast_forward_starts_from_zero():
+    b = rl.LiveBuilding(rl.load_fleet())
+    b.on_demo({"action": "inject_fault", "flat_id": "F07"}, T0)
+    assert b.geysers["F07"].cycle_kwh == 0
 
 
 def test_minutes_guard():

@@ -195,7 +195,7 @@ export default function AdminView() {
   const paused = twin.filter((t) => t.state === 'paused').length
   const optedOut = twin.filter((t) => t.mode === 'opt_out').length
   const over = total != null && total > limits.planning_budget_kw
-  const offline = cloudOff && (Date.now() - lastSeenMs(data)) / 1000 > 60
+  const offline = cloudOff && (Date.now() - lastSeenMs(data)) / 1000 > 40
 
   return (
     <main>

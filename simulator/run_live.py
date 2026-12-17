@@ -1,6 +1,6 @@
 """Live simulator: 50 virtual geysers + building load ↔ AWS IoT Core (feature B, playbook slides 04, 09, 10).
 
-Publishes every step (default: 1 simulated minute per 60 real seconds):
+Publishes every step (default: every 20 real seconds; the clock runs at real time, physics advances 20 s):
   gridguard/telemetry/{flat_id}   Telemetry  {timestamp, flat_id, kw, state, energy_kwh, source}
   gridguard/building              BuildingLoad {timestamp, base_kw, pump_kw, other_kw, source}
                                   (also immediately when the pump switches, Decision D3)
@@ -18,7 +18,12 @@ Safety: the demo channel stays subscribed while "offline", and offline ends by i
 Usage (repo root; needs IoT values in .env and the certificate in certs/):
   .venv/Scripts/python simulator/run_live.py --minutes 10              # live, stops after 10 min
   .venv/Scripts/python simulator/run_live.py --dry-run --minutes 3     # no AWS: prints messages
-Never leave it running unattended: ~51 messages and ~51 Lambda calls per simulated minute.
+Never leave it running unattended: ~51 messages and ~51 Lambda calls per update (default 3 updates a minute).
+
+Demo fast-forward (on by default, --fault-head-start-min 0 turns it off): "inject_fault" starts the faulty geyser
+as if it had already been heating long past a normal cycle, N minutes of full power short of the D1 alert threshold.
+A real stuck thermostat is only noticed 8–14 min after a normal 28–47 min cycle would end; this lets a short demo
+video show the alert within ~1–2 min. The admin UI labels it as a demo fast-forward.
 """
 from __future__ import annotations
 
@@ -43,8 +48,10 @@ sys.path.insert(0, str(ROOT / "simulator"))
 from gridguard_shared.contract import (  # noqa: E402
     DEMO_ACTIONS, ContractError, Device, parse_utc,
 )
+from gridguard_shared.fault import threshold_kwh  # noqa: E402
 from model import (  # noqa: E402
-    BASE_MORNING_BUMP_KW, BASE_NIGHT_KW, BUDGET_KW, CONFIGURED_INLET_C, IST, PUMP_KW, Geyser, load_fleet, to_iso,
+    BASE_MORNING_BUMP_KW, BASE_NIGHT_KW, BUDGET_KW, CONFIGURED_INLET_C, IST, LOSS_FACTOR, PUMP_KW,
+    SPECIFIC_HEAT_KJ_PER_KG_C, Geyser, load_fleet, to_iso,
 )
 
 DEFAULT_TARGET_C = 55.0          # the plan command carries no temperature; the scheduler plans for 55 °C by default
@@ -81,6 +88,7 @@ class LiveBuilding:
     online: bool = True
     offline_since: datetime | None = None
     last_uncontrolled_kw: float = BASE_NIGHT_KW
+    fault_head_start_min: float = 0.0     # >0: demo fast-forward for inject_fault (see module docstring)
     log: Callable[[str], None] = print
 
     def __post_init__(self) -> None:
@@ -134,10 +142,21 @@ class LiveBuilding:
         if action in ("pump_on", "pump_off"):
             self.pump_on = action == "pump_on"
         elif action in ("inject_fault", "clear_fault") and flat in self.geysers:
-            self.geysers[flat].faulty = action == "inject_fault"
+            g = self.geysers[flat]
+            g.faulty = action == "inject_fault"
+            if g.faulty and self.fault_head_start_min > 0:
+                self._fast_forward_fault(g)
         else:
             return None                       # "replan" is handled in the cloud
         return action
+
+    def _fast_forward_fault(self, g: Geyser) -> None:
+        """Demo only: put the faulty geyser N minutes of full power short of the D1 threshold."""
+        d = g.device
+        thr = threshold_kwh(d.tank_l, CONFIGURED_INLET_C, DEFAULT_TARGET_C)
+        g.cycle_kwh = max(g.cycle_kwh, thr - d.rated_kw * self.fault_head_start_min / 60)
+        g.temp_c = CONFIGURED_INLET_C + g.cycle_kwh * 3600 / (d.tank_l * SPECIFIC_HEAT_KJ_PER_KG_C * LOSS_FACTOR)
+        g.satisfied = False
 
     # ---------- decisions ----------
     def _segment_now(self, flat: str, now: datetime) -> tuple[bool, bool]:
@@ -184,7 +203,9 @@ class LiveBuilding:
         telemetry = []
         ts = to_iso(now)
         ist = now.astimezone(IST)
-        used_now = minutes > 0 and ist.hour * 60 + ist.minute == USE_AT_IST_MINUTE
+        prev = (now - timedelta(minutes=minutes)).astimezone(IST)
+        used_now = minutes > 0 and (prev.hour * 60 + prev.minute + prev.second / 60) < USE_AT_IST_MINUTE \
+            <= (ist.hour * 60 + ist.minute + ist.second / 60)
         for flat, g in self.geysers.items():
             g.step(want[flat], CONFIGURED_INLET_C, minutes)
             if used_now:                       # the morning's showers are over: tank refills with cold water
@@ -267,9 +288,11 @@ class Printer:
 
 
 def run(args: argparse.Namespace) -> int:
-    building = LiveBuilding(load_fleet(), seed=args.seed)
+    building = LiveBuilding(load_fleet(), seed=args.seed, fault_head_start_min=args.fault_head_start_min)
     lock = threading.Lock()
-    clock = {"now": datetime.now(timezone.utc).replace(second=0, microsecond=0)}
+    clock = {"now": datetime.now(timezone.utc).replace(microsecond=0)}
+    update = timedelta(seconds=args.update_seconds)
+    wait = args.update_seconds if args.step_seconds is None else args.step_seconds
 
     def sim_now() -> datetime:
         return clock["now"]
@@ -318,28 +341,28 @@ def run(args: argparse.Namespace) -> int:
     stop = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     net.start()
-    print(f"running {args.minutes} simulated min, 1 step = {args.step_seconds} s real "
+    print(f"running {args.minutes} min, one update every {args.update_seconds:g} s "
           f"({len(building.geysers)} flats + building). Ctrl+C stops.")
     end_at = clock["now"] + timedelta(minutes=args.minutes)
     try:
         while not stop.is_set() and clock["now"] < end_at:
             with lock:
-                clock["now"] += timedelta(minutes=1)
+                clock["now"] += update
                 now = clock["now"]
                 if not building.online and building.offline_since and \
                         now - building.offline_since >= timedelta(minutes=args.offline_max):
                     building.on_demo({"action": "cloud_reconnect"}, now)
                     print("offline limit reached: reconnecting")
-                tel, b = building.step(now, 1.0)
+                tel, b = building.step(now, args.update_seconds / 60)
                 if building.online:
                     for t in tel:
                         net.publish(f"gridguard/telemetry/{t['flat_id']}", t)
                     net.publish("gridguard/building", b)
                 heating = sum(1 for t in tel if t["kw"] > 0)
                 total = b["base_kw"] + b["pump_kw"] + sum(t["kw"] for t in tel)
-                print(f"{now.astimezone(IST):%H:%M} IST  {'online ' if building.online else 'OFFLINE'}  "
+                print(f"{now.astimezone(IST):%H:%M:%S} IST  {'online ' if building.online else 'OFFLINE'}  "
                       f"heating {heating:2d}  load {total:5.1f} kW  pump {'ON' if building.pump_on else 'off'}")
-            stop.wait(args.step_seconds)
+            stop.wait(wait)
     finally:
         net.stop()
         print("stopped")
@@ -348,8 +371,11 @@ def run(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--minutes", type=int, default=10, help="simulated minutes to run, then stop (default 10)")
-    ap.add_argument("--step-seconds", type=float, default=60.0, help="real seconds per simulated minute (default 60)")
+    ap.add_argument("--minutes", type=int, default=10, help="minutes to run, then stop (default 10)")
+    ap.add_argument("--update-seconds", type=float, default=20.0, help="seconds between updates (default 20, 5..60)")
+    ap.add_argument("--step-seconds", type=float, default=None, help="tests only: real wait per update (default = update)")
+    ap.add_argument("--fault-head-start-min", type=float, default=1.0,
+                    help="demo fast-forward for inject_fault: minutes short of the alert threshold (0 = off)")
     ap.add_argument("--offline-max", type=int, default=10, help="auto-reconnect after this many offline minutes")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--dry-run", action="store_true", help="don't connect to AWS; print messages")
@@ -357,6 +383,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.minutes < 1 or args.minutes > 240:
         ap.error("--minutes must be 1..240 (never leave it running unattended)")
+    if not 5 <= args.update_seconds <= 60:
+        ap.error("--update-seconds must be 5..60")
     load_env()
     return run(args)
 
