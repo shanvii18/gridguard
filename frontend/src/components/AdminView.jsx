@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { usePoll } from '../usePoll'
 import { fmtDateTime, fmtTime } from '../time'
+import ActionFeed, { ACTIONS, LiveBadge, advance, lastSeenMs, LIVE_SECONDS, startRun, useReplanPulse } from './ActionFeed'
 import Comparison from './Comparison'
 import LoadChart from './LoadChart'
 import ResidentsPanel from './ResidentsPanel'
@@ -92,39 +93,61 @@ function Report() {
   )
 }
 
-function DemoControls({ onDone, flat, setFlat }) {
+const HINT = {
+  pump_on: 'adds 5 kW of uncontrolled load; watch the pump house and the scheduler make room',
+  pump_off: 'gives the 5 kW back to the geysers',
+  replan: 'runs the scheduler Lambda on all 50 flats now',
+  inject_fault: 'the chosen geyser ignores its thermostat and keeps heating',
+  clear_fault: 'the thermostat works again; the alert closes when the geyser goes idle',
+  cloud_disconnect: 'the building loses its internet link and runs on cached plans',
+  cloud_reconnect: 'the building syncs again and the cloud replans',
+}
+
+function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
   const [busy, setBusy] = useState('')
-  const [log, setLog] = useState([])
-  async function run(action, needsFlat) {
+  const [error, setError] = useState('')
+  async function go(action) {
+    const def = ACTIONS[action]
     setBusy(action)
+    setError('')
     try {
-      await api.demo(action, needsFlat ? flat : undefined)
-      setLog((l) => [`${new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false })}  ${action}${needsFlat ? ` ${flat}` : ''}  ✓ sent via AWS IoT Core`, ...l].slice(0, 4))
-      setTimeout(onDone, 1200)
+      await api.demo(action, def.flat ? flat : undefined)
+      setRun(startRun(action, flat, data))
+      setTimeout(refresh, 1200)
     } catch (e) {
-      setLog((l) => [`${action} failed: ${e.message}`, ...l].slice(0, 4))
+      setError(`${def.title} failed: ${e.message}`)
     } finally {
       setBusy('')
     }
   }
-  const b = (action, label, needsFlat = false, cls = '') => (
-    <button className={`btn ${cls}`} disabled={!!busy} onClick={() => run(action, needsFlat)}>{busy === action ? '…' : label}</button>
+  const active = run && !run.finished
+  const b = (action, label, cls = '') => (
+    <button className={`btn ${cls} ${run?.action === action && active ? 'running' : ''}`} disabled={!!busy || active}
+      title={HINT[action]} onClick={() => go(action)}>{busy === action ? 'Sending…' : label}</button>
   )
+  const live = data && (Date.now() - lastSeenMs(data)) / 1000 <= LIVE_SECONDS
   return (
-    <section className="kpi" style={{ padding: 16 }}>
-      <div className="eyebrow" style={{ marginBottom: 12 }}>Demo controls · sent through AWS IoT Core</div>
+    <section className="kpi demo-controls" style={{ padding: 16 }}>
+      <div className="panel-head" style={{ marginBottom: 12 }}>
+        <div className="eyebrow">Demo controls · through AWS IoT Core</div>
+        <LiveBadge data={data} offline={offline} />
+      </div>
+      {!live && !offline && <p className="small demo-off">The building simulator is not sending data, so the building can't react to these buttons. Start it (<span className="mono">simulator/run_live.py</span>) and the badge turns green.</p>}
       <div style={{ display: 'grid', gap: 12 }}>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Building load</div>
-          <div className="row">{b('pump_on', <><Bolt style={{ width: 16 }} /> Water pump ON</>, false, 'cold')}{b('pump_off', 'Pump OFF')}{b('replan', 'Replan now')}</div></div>
+          <div className="row">{b('pump_on', <><Bolt style={{ width: 16 }} /> Water pump ON</>, 'cold')}{b('pump_off', 'Pump OFF')}{b('replan', 'Replan now')}</div></div>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Fault</div>
           <div className="row">
             <select value={flat} onChange={(e) => setFlat(e.target.value)} aria-label="Flat" style={{ width: 96 }}>{FLATS.map((f) => <option key={f}>{f}</option>)}</select>
-            {b('inject_fault', 'Inject stuck thermostat', true, 'danger')}{b('clear_fault', 'Clear', true)}
+            {b('inject_fault', 'Inject stuck thermostat', 'danger')}{b('clear_fault', 'Clear')}
           </div></div>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Connectivity</div>
           <div className="row">{b('cloud_disconnect', 'Disconnect cloud')}{b('cloud_reconnect', 'Reconnect')}</div></div>
       </div>
-      {log.length > 0 && <div className="log" role="status">{log.join('\n')}</div>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {run ? <ActionFeed run={run} onClose={() => setRun(null)} /> : (
+        <p className="tiny dim" style={{ margin: '12px 0 0' }}>Press a button: each step is ticked only when live AWS data shows it happened.</p>
+      )}
     </section>
   )
 }
@@ -143,9 +166,24 @@ function TwinTable({ twin }) {
 }
 
 export default function AdminView() {
-  const { data, error, loading, refresh } = usePoll(() => api.metrics(false), 8000)
+  const [run, setRun] = useState(null)
+  const { data, error, loading, refresh } = usePoll(() => api.metrics(false), run && !run.finished ? 2500 : 8000)
   const [flat, setFlat] = useState('F07')
   const [table, setTable] = useState(false)
+  const pulse = useReplanPulse(data)
+  const [toast, setToast] = useState(null)
+  const [cloudOff, setCloudOff] = useState(false)
+  useEffect(() => {
+    if (run?.action === 'cloud_disconnect') setCloudOff(true)
+    if (run?.action === 'cloud_reconnect') setCloudOff(false)
+  }, [run?.action, run?.id])
+  useEffect(() => { if (data) setRun((r) => advance(r, data)) }, [data])
+  useEffect(() => {
+    if (!pulse.key) return undefined
+    setToast(`Replanned · ${pulse.flats.length} flat${pulse.flats.length > 1 ? 's' : ''} got new plans`)
+    const id = setTimeout(() => setToast(null), 4500)
+    return () => clearTimeout(id)
+  }, [pulse])
   if (loading && !data) return <main><p className="muted">Connecting to the building…</p></main>
   if (!data) return <main><p className="error">{error}</p></main>
 
@@ -157,6 +195,7 @@ export default function AdminView() {
   const paused = twin.filter((t) => t.state === 'paused').length
   const optedOut = twin.filter((t) => t.mode === 'opt_out').length
   const over = total != null && total > limits.planning_budget_kw
+  const offline = cloudOff && (Date.now() - lastSeenMs(data)) / 1000 > 60
 
   return (
     <main>
@@ -169,7 +208,11 @@ export default function AdminView() {
           </div>
           {table ? <TwinTable twin={twin} /> : (
             <>
-              <Tower twin={twin} totalKw={total} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} selected={flat} onSelect={setFlat} />
+              <div style={{ position: 'relative' }}>
+                <Tower twin={twin} totalKw={total} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} selected={flat} onSelect={setFlat}
+                  pumpKw={building?.pump_kw ?? 0} offline={offline} sweepKey={pulse.key} flash={pulse.flats} />
+                {toast && <div className="tower-toast" role="status" key={pulse.key}>↻ {toast}</div>}
+              </div>
               <TowerLegend />
             </>
           )}
@@ -204,7 +247,7 @@ export default function AdminView() {
             <div className={`kpi ${alerts.length ? 'alerting' : ''}`}><div className="eyebrow">Fault alerts</div><div className="v">{alerts.length}</div><div className="s">{alerts.length ? alerts.map((a) => a.flat_id).join(', ') : 'all clear'}</div></div>
             <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">on their own timers</div></div>
           </div>
-          <DemoControls onDone={refresh} flat={flat} setFlat={setFlat} />
+          <DemoControls data={data} flat={flat} setFlat={setFlat} run={run} setRun={setRun} refresh={refresh} offline={offline} />
           <p className="footnote" style={{ margin: 0 }}>Updated {fmtDateTime(data.generated_at)} · click a window to pick a flat for the fault demo</p>
         </div>
       </section>

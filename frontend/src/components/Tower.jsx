@@ -39,7 +39,8 @@ const FILL = {
 }
 const STROKE = { queued: '#a86a1c', paused: '#4f86b8', override: '#ffffff', no_data: '#1e2834', alert: '#ff4d5e' }
 
-export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, ambient = false, selected, onSelect, compact = false }) {
+export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, ambient = false, selected, onSelect, compact = false,
+  pumpKw = null, offline = false, sweepKey = 0, flash = [] }) {
   const [tip, setTip] = useState(null)
   const wrap = useRef(null)
   const [amb, setAmb] = useState(() => ambientTwin(0))
@@ -92,6 +93,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           <linearGradient id="tw-body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#0f151d" /><stop offset=".5" stopColor="#121a24" /><stop offset="1" stopColor="#0c1118" /></linearGradient>
           <filter id="tw-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7" /></filter>
           <filter id="tw-line" x="-10%" y="-400%" width="120%" height="900%"><feGaussianBlur stdDeviation="3" /></filter>
+          <linearGradient id="tw-sweep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9fe0ff" stopOpacity="0" /><stop offset=".85" stopColor="#9fe0ff" stopOpacity=".35" /><stop offset="1" stopColor="#e8f8ff" stopOpacity=".9" /></linearGradient>
           <clipPath id="tw-facade"><rect x={X0} y={TOP} width={X1 - X0} height={GROUND - TOP} /></clipPath>
         </defs>
 
@@ -144,7 +146,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           const c = cls(t)
           const { x, y, floor } = cellXY(i)
           return (
-            <rect key={t.flat_id} className={`win ${c} ${selected === t.flat_id ? 'sel' : ''}`}
+            <rect key={t.flat_id} className={`win ${c} ${selected === t.flat_id ? 'sel' : ''} ${flash.includes(t.flat_id) ? 'flash' : ''}`}
               x={x} y={y} width={WIN_W} height={WIN_H} rx="3"
               fill={FILL[c] || FILL.idle} stroke={STROKE[c] || '#1f2a37'} strokeWidth={c === 'override' ? 1.2 : 1}
               strokeDasharray={c === 'paused' || c === 'override' ? '3 2' : undefined}
@@ -176,6 +178,48 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
             <text x={X1 + 24} y={Math.max(yLoad + 4, yBudget + 22)} fontSize="11" fill={over ? '#ff8a95' : '#ffad3b'} fontFamily="var(--mono)">▸ {load} kW now</text>
           )}
         </g>
+
+        {/* fault rings: a pulsing red ring around every flat with an open alert */}
+        {!ambient && flats.map((t, i) => {
+          if (!t.alert) return null
+          const { x, y } = cellXY(i)
+          return (
+            <g key={`ring${t.flat_id}`} pointerEvents="none">
+              <rect className="tw-ring" x={x - 6} y={y - 6} width={WIN_W + 12} height={WIN_H + 12} rx="8" fill="none" stroke="#ff4d5e" strokeWidth="2" />
+              <text x={x + WIN_W / 2} y={y - 9} textAnchor="middle" fontSize="9" fill="#ff8a95" fontFamily="var(--mono)">⚠ {t.flat_id}</text>
+            </g>
+          )
+        })}
+
+        {/* replan sweep: a cool scan line runs down the facade whenever the scheduler issues new plans */}
+        {!ambient && sweepKey > 0 && (
+          <g key={`sweep${sweepKey}`} clipPath="url(#tw-facade)" pointerEvents="none">
+            <rect className="tw-sweep" x={X0} y={TOP - 40} width={X1 - X0} height="40" fill="url(#tw-sweep)" />
+          </g>
+        )}
+
+        {/* cloud offline veil */}
+        {!ambient && offline && (
+          <g pointerEvents="none">
+            <rect x={X0} y={TOP} width={X1 - X0} height={GROUND - TOP} fill="#05070a" opacity=".55" />
+            <rect x={(X0 + X1) / 2 - 104} y={(TOP + GROUND) / 2 - 26} width="208" height="52" rx="8" fill="#0d1218" stroke="#4f86b8" />
+            <text x={(X0 + X1) / 2} y={(TOP + GROUND) / 2 - 5} textAnchor="middle" fontSize="12" fill="#cfe6ff" fontFamily="var(--mono)" letterSpacing="1">CLOUD OFFLINE</text>
+            <text x={(X0 + X1) / 2} y={(TOP + GROUND) / 2 + 13} textAnchor="middle" fontSize="10" fill="#8fa3b8" fontFamily="var(--mono)">running cached plans</text>
+          </g>
+        )}
+
+        {/* pump house (right of the building, at ground level) */}
+        {!ambient && pumpKw != null && (
+          <g className={`tw-pump ${pumpKw > 0 ? 'on' : ''}`} pointerEvents="none">
+            <rect x={X1 + 22} y={GROUND - 42} width="78" height="42" rx="4" fill="#0f151d" stroke={pumpKw > 0 ? '#2ec4b6' : '#2a3646'} />
+            <g transform={`translate(${X1 + 42} ${GROUND - 21})`}>
+              <circle r="12" fill="none" stroke={pumpKw > 0 ? '#2ec4b6' : '#3a4656'} strokeWidth="1.5" />
+              <g className="tw-fan"><path d="M0 -9 L3 0 L0 9 L-3 0 Z M-9 0 L0 -3 L9 0 L0 3 Z" fill={pumpKw > 0 ? '#2ec4b6' : '#3a4656'} /></g>
+            </g>
+            <text x={X1 + 60} y={GROUND - 24} fontSize="9" fill={pumpKw > 0 ? '#7fe3d8' : '#5b6878'} fontFamily="var(--mono)">PUMP</text>
+            <text x={X1 + 60} y={GROUND - 11} fontSize="10" fill={pumpKw > 0 ? '#c8fff8' : '#5b6878'} fontFamily="var(--mono)" fontWeight="600">{pumpKw > 0 ? `${pumpKw} kW` : 'OFF'}</text>
+          </g>
+        )}
 
         {/* ground */}
         <line x1="24" x2={X1 + 60} y1={GROUND + 1} y2={GROUND + 1} stroke="#2a3646" />

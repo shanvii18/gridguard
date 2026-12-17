@@ -31,6 +31,7 @@ import residents
 from gridguard_shared import aws
 from gridguard_shared.contract import (BUILDING_ID, DEMO_ACTIONS, DEMO_ACTIONS_NEED_FLAT, DEVICE_MODES, FLAT_ID_RE,
                                        BuildingLoad, ContractError, Device, Request, parse_utc, plan_command)
+from gridguard_shared.fault import threshold_kwh
 from gridguard_shared.physics import heating_time_s, ideal_energy_kwh, DEFAULT_LOSS_FACTOR
 from gridguard_shared.scheduler import CEILING_KW, MAX_SEGMENTS, PLANNING_BUDGET_KW, to_iso
 
@@ -38,6 +39,7 @@ log = logging.getLogger()
 log.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 INLET_C = float(os.environ.get("DEFAULT_INLET_C", "12"))
+DEFAULT_TARGET_C = float(os.environ.get("DEFAULT_TARGET_C", "55"))
 MAX_ACTIVE_REQUESTS = int(os.environ.get("MAX_ACTIVE_REQUESTS_PER_FLAT", "5"))
 MAX_BODY_BYTES = 4096
 TRACE_HOURS = 2
@@ -217,7 +219,10 @@ def get_metrics(event, who):
         twin.append({"flat_id": d.flat_id, "mode": d.mode, "plan_version": d.plan_version,
                      "tank_l": d.tank_l, "rated_kw": d.rated_kw,
                      "state": last["state"] if last else "no_data", "kw": last["kw"] if last else 0.0,
-                     "last_seen": last["timestamp"] if last else None, "alert": d.flat_id in alert_flats})
+                     "last_seen": last["timestamp"] if last else None, "alert": d.flat_id in alert_flats,
+                     # for the live fault demo: this cycle's energy vs the D1 threshold at the default target
+                     "energy_kwh": last.get("energy_kwh", 0.0) if last else 0.0,
+                     "threshold_kwh": round(threshold_kwh(d.tank_l, INLET_C, DEFAULT_TARGET_C), 2)})
     out.update(open_alerts=alerts, twin=twin,
                load_trace=mv.load_trace(flat_rows, rows_since(BUILDING_ID), since, now))
     if _query(event).get("report") in ("1", "true"):

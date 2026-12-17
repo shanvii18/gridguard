@@ -5,7 +5,7 @@ import { nextIstOccurrence, toUtcIso } from './time'
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
 const OPT_OUT = new Set(['F13', 'F37'])
 const state = {
-  pump: false, fault: null, requests: [], disconnected: false, mode: {},
+  pump: false, fault: null, faultAt: 0, requests: [], disconnected: false, discAt: 0, mode: {}, bumps: {},
   residents: [
     { username: 'u-ravi', name: 'Ravi Kumar', email: 'ravi@gridguard.demo', email_verified: true, requested_flat: 'F12', flat_id: '', status: 'CONFIRMED', enabled: true, created_at: '2026-12-17T09:12:00Z', role: 'pending' },
     { username: 'u-meera', name: 'Meera Iyer', email: 'meera@gridguard.demo', email_verified: true, requested_flat: 'F31', flat_id: '', status: 'CONFIRMED', enabled: true, created_at: '2026-12-17T10:40:00Z', role: 'pending' },
@@ -26,7 +26,8 @@ function trace() {
   const out = []
   for (let t = start - (start % 300000), i = 0; t <= now; t += 300000, i++) {
     const base = 27 + 4 * Math.sin(i / 6) + seeded(i) * 1.5
-    const pump = state.pump && t > now - 20 * 60000 ? 5 : i % 11 === 3 ? 5 : 0
+    const lastBucket = t + 300000 > now
+    const pump = lastBucket ? (state.pump ? 5 : 0) : state.pump && t > now - 20 * 60000 ? 5 : i % 11 === 3 ? 5 : 0
     const geysers = Math.max(0, Math.min(67 - base - pump, 22 + 12 * Math.sin(i / 4 + 1))) // GridGuard keeps it ≤ 68
     const g = Math.round(geysers / 2) * 2
     out.push({ t: toUtcIso(new Date(t)), geysers_kw: g, base_kw: +base.toFixed(2), pump_kw: pump, other_kw: 0, total_kw: +(base + pump + g).toFixed(2) })
@@ -45,9 +46,24 @@ function twin(geysersKw) {
     if (!managed) st = seeded(i + k) > 0.7 ? 'override' : 'idle'
     if (state.pump && st === 'heating' && seeded(i) > 0.8) st = 'paused'
     if (state.fault === f) st = 'heating'
-    return { flat_id: f, mode: managed ? 'managed' : 'opt_out', plan_version: 3 + (i % 4), tank_l: (i + 1) % 3 ? 15 : 25,
-      rated_kw: 2, state: st, kw: st === 'heating' || st === 'override' ? 2 : 0, last_seen: toUtcIso(new Date()), alert: state.fault === f }
+    const tank = (i + 1) % 3 ? 15 : 25
+    const threshold = tank === 15 ? 1.22 : 2.03
+    return { flat_id: f, mode: managed ? 'managed' : 'opt_out', plan_version: 3 + (i % 4) + (state.bumps[f] || 0), tank_l: tank,
+      rated_kw: 2, state: st, kw: st === 'heating' || st === 'override' ? 2 : 0, last_seen: seenAt(),
+      energy_kwh: state.fault === f ? faultEnergy() : st === 'heating' ? +(seeded(i + k) * 0.8).toFixed(2) : 0,
+      threshold_kwh: threshold, alert: state.fault === f && faultEnergy() > threshold }
   })
+}
+
+// Mock-only time compression so the demo feed can be tried without AWS: a stuck thermostat passes its
+// threshold in about 40 s instead of the real 8–14 min.
+const faultEnergy = () => +(0.25 + Math.max(0, Date.now() - state.faultAt) / 1000 * 0.025).toFixed(2)
+const seenAt = () => toUtcIso(new Date(state.disconnected ? state.discAt : Date.now()))
+function bumpPlans(n) {
+  setTimeout(() => {
+    FLATS.filter((f) => !OPT_OUT.has(f)).sort(() => Math.random() - 0.5).slice(0, n)
+      .forEach((f) => { state.bumps[f] = (state.bumps[f] || 0) + 1 })
+  }, 2500)
 }
 
 const benchmark = {
@@ -86,17 +102,18 @@ export async function mockApi(method, path, body, session) {
   const [route, qs] = path.split('?')
   const tr = trace()
   const last = tr[tr.length - 1]
-  const building = { timestamp: last.t, base_kw: last.base_kw, pump_kw: last.pump_kw, other_kw: 0, source: 'simulator',
+  const building = { timestamp: seenAt(), base_kw: last.base_kw, pump_kw: last.pump_kw, other_kw: 0, source: 'simulator',
     uncontrolled_kw: +(last.base_kw + last.pump_kw).toFixed(2), headroom_kw: +(68 - last.base_kw - last.pump_kw).toFixed(2) }
   const now = Date.now()
 
   if (method === 'GET' && route === '/metrics') {
     const out = { generated_at: toUtcIso(new Date()), limits: { planning_budget_kw: 68, ceiling_kw: 72, tariff_inr_per_kwh: 8 }, building, benchmark }
     if (session?.role !== 'admin') return delay(out)
-    const alerts = state.fault ? [{ flat_id: state.fault, type: 'suspected_stuck_thermostat', status: 'open',
-      opened_at: toUtcIso(new Date(now - 6 * 60000)), last_seen: toUtcIso(new Date()), energy_kwh: 1.31,
-      threshold_kwh: 1.22, kw: 2, message: 'Cycle energy 1.31 kWh exceeds 1.22 kWh (1.3× physics model) while drawing 2.00 kW of 2.0 kW rated: suspected stuck thermostat' }] : []
-    Object.assign(out, { open_alerts: alerts, twin: twin(last.geysers_kw), load_trace: tr })
+    const tw = twin(last.geysers_kw)
+    const alerts = tw.filter((t) => t.alert).map((t) => ({ flat_id: t.flat_id, type: 'suspected_stuck_thermostat', status: 'open',
+      opened_at: toUtcIso(new Date(state.faultAt + 38000)), last_seen: seenAt(), energy_kwh: t.energy_kwh,
+      threshold_kwh: t.threshold_kwh, kw: 2, message: `Cycle energy ${t.energy_kwh} kWh exceeds ${t.threshold_kwh} kWh (1.3× physics model) while drawing 2.00 kW of 2.0 kW rated: suspected stuck thermostat` }))
+    Object.assign(out, { open_alerts: alerts, twin: tw, load_trace: tr })
     if (qs?.includes('report=1')) {
       out.report = { source: 'template', fallback_reason: 'mock mode', bullets: [
         'Across 100 seeded mornings, GridGuard peak averaged 67.4 kW vs 80.3 kW unmanaged and 82.2 kW with individual timers (worst 70.6 kW vs 72 kW ceiling).',
@@ -140,12 +157,15 @@ export async function mockApi(method, path, body, session) {
     return delay({ flat_id: flat, mode: body.mode, changed: prev !== body.mode, plan_version: 7 })
   }
   if (method === 'POST' && route === '/demo') {
-    if (body.action === 'pump_on') state.pump = true
-    if (body.action === 'pump_off') state.pump = false
-    if (body.action === 'inject_fault') state.fault = body.flat_id
-    if (body.action === 'clear_fault') state.fault = null
-    if (body.action === 'cloud_disconnect') state.disconnected = true
-    if (body.action === 'cloud_reconnect') state.disconnected = false
+    const a = body.action
+    if (state.disconnected && a !== 'cloud_reconnect' && a !== 'replan') return delay({ accepted: a })   // the building can't hear it
+    if (a === 'pump_on') { state.pump = true; bumpPlans(6) }
+    if (a === 'pump_off') { state.pump = false; bumpPlans(4) }
+    if (a === 'replan') bumpPlans(3)
+    if (a === 'inject_fault') { state.fault = body.flat_id; state.faultAt = Date.now() }
+    if (a === 'clear_fault') state.fault = null
+    if (a === 'cloud_disconnect') { state.disconnected = true; state.discAt = Date.now() }
+    if (a === 'cloud_reconnect') { state.disconnected = false; bumpPlans(5) }
     return delay({ accepted: body.action })
   }
   if (method === 'GET' && route === '/residents') {

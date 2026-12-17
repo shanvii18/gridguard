@@ -187,7 +187,7 @@ backend/api/              Shanvi: API Lambda, metrics view, Bedrock report (unit
 backend/onboarding/       Cognito Post Confirmation trigger (D5 revised: auto-assign the chosen flat)
 frontend/                 Shanvi: React + Vite resident/admin UI (Amplify Hosting via amplify.yml)
 infra/                    SAM template (everything) + deployer IAM policy
-scripts/                  seed_devices.py (fleet → DynamoDB), upload_metrics.py (benchmark → DynamoDB)
+scripts/                  seed_devices.py (fleet → DynamoDB), upload_metrics.py (benchmark → DynamoDB), seed_morning.py (demo: 30 ready-by requests + one replan)
 docs/                     deploy checklist
 tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/python -m pytest -q)
 ```

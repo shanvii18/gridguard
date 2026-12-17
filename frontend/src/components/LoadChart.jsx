@@ -6,7 +6,7 @@ import { fmtTime } from '../time'
 const SERIES = [
   { key: 'base_kw', label: 'Base load', color: '#7b8cde' },
   { key: 'pump_kw', label: 'Water pump', color: '#26b0a3' },
-  { key: 'geysers_kw', label: 'Geysers (scheduled)', color: '#e07a1f' },
+  { key: 'geysers_kw', label: 'Geysers', color: '#e07a1f' },
 ]
 
 function Tip({ active, payload, label }) {

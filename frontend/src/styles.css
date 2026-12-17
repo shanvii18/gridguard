@@ -487,3 +487,53 @@ table.data tr.highlight td:first-child { box-shadow: inset 2px 0 0 var(--heat); 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---- Demo controls: live action feed + building effects ---- */
+.live-badge { font: 500 11px/1 var(--mono); padding: 5px 9px; border-radius: 999px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.live-badge.on { color: #9ff0c4; background: rgba(46, 196, 120, .12); border: 1px solid rgba(46, 196, 120, .35); }
+.live-badge.off { color: #ffd08a; background: rgba(255, 173, 59, .1); border: 1px solid rgba(255, 173, 59, .35); white-space: normal; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #2ec478; animation: live-pulse 1.6s ease-in-out infinite; }
+@keyframes live-pulse { 0%, 100% { opacity: 1; transform: scale(1) } 50% { opacity: .35; transform: scale(.7) } }
+.demo-off { margin: 0 0 12px; color: var(--text-2); border-left: 2px solid #ffad3b; padding-left: 10px; }
+.btn.running { box-shadow: 0 0 0 2px #ffad3b inset; }
+
+.action-feed { margin-top: 14px; border-radius: 10px; border: 1px solid var(--line, #1e2834); background: rgba(8, 11, 15, .6); padding: 12px 14px; }
+.action-feed.is-live { border-color: rgba(255, 173, 59, .55); }
+.action-feed.is-done { border-color: rgba(46, 196, 120, .55); }
+.action-feed.is-fail { border-color: rgba(255, 77, 94, .55); }
+.af-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.af-head b { font-size: 14px; }
+.af-time { margin-left: auto; font: 11px var(--mono); color: var(--text-3, #6c7a8c); }
+.action-feed ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.af-step { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; transition: opacity .3s; }
+.af-step.todo { opacity: .4; }
+.af-step.ok { animation: af-in .35s ease-out; }
+@keyframes af-in { from { transform: translateX(-6px); opacity: .2 } to { transform: none; opacity: 1 } }
+.af-ic { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 700 11px/1 var(--mono); margin-top: 1px; }
+.af-ic.ok { background: #2ec478; color: #04140b; }
+.af-ic.fail { background: #ff4d5e; color: #fff; }
+.af-ic.todo { border: 1.5px solid #3a4656; }
+.af-ic.wait { border: 2px solid rgba(255, 173, 59, .25); border-top-color: #ffad3b; animation: af-spin .9s linear infinite; }
+.af-ic.wait i { display: none; }
+@keyframes af-spin { to { transform: rotate(360deg) } }
+.af-label { font-size: 13px; color: var(--text-1, #e6edf3); }
+.af-dt { margin-left: 8px; font: 10px var(--mono); color: #7fd9a6; }
+.af-detail { font: 11px/1.45 var(--mono); color: var(--text-2, #9aa7b6); margin-top: 2px; }
+.af-step.fail .af-detail { color: #ff9aa4; }
+.af-bar { height: 6px; border-radius: 3px; background: #1a2330; margin-top: 6px; overflow: hidden; }
+.af-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ffad3b, #ff4d5e); transition: width .8s ease; }
+
+.tower-toast { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font: 500 12px var(--mono); color: #d8f3ff;
+  background: #0d1a24; border: 1px solid #4f86b8; padding: 6px 12px; border-radius: 999px; white-space: nowrap; animation: toast-in .4s ease-out; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -8px) } to { opacity: 1; transform: translate(-50%, 0) } }
+.tw-sweep { animation: tw-sweep 1.6s cubic-bezier(.4, 0, .2, 1) forwards; }
+@keyframes tw-sweep { from { transform: translateY(0) } to { transform: translateY(500px); opacity: 0 } }
+.tower .win.flash { animation: win-flash 1.2s ease-out 3; }
+@keyframes win-flash { 0% { stroke: #e8f8ff; stroke-width: 3 } 100% { stroke-width: 1 } }
+.tw-ring { animation: tw-ring 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes tw-ring { 0%, 100% { opacity: 1; transform: scale(1) } 50% { opacity: .35; transform: scale(1.12) } }
+.tw-pump .tw-fan { transform-box: fill-box; transform-origin: center; }
+.tw-pump.on .tw-fan { animation: af-spin .7s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .live-dot, .af-ic.wait, .tw-ring, .tw-pump.on .tw-fan, .tower .win.flash, .tw-sweep { animation: none; }
+}
