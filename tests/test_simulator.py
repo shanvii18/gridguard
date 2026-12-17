@@ -38,6 +38,21 @@ def test_three_mornings_gridguard_stays_under_ceiling(tmp_path):
     assert "Who was late under GridGuard" in (tmp_path / "summary.md").read_text(encoding="utf-8")
 
 
+def test_default_bump_keeps_headline_inputs_and_stress_raises_base_load():
+    fleet = model.load_fleet()
+    a = model.make_scenario(7, fleet)
+    b = model.make_scenario(7, fleet, morning_bump_kw=model.BASE_MORNING_BUMP_KW)
+    s = model.make_scenario(7, fleet, morning_bump_kw=model.BASE_MORNING_BUMP_KW + 10)
+    assert a.base_kw == b.base_kw and a.ready_by == s.ready_by and a.pump_kw == s.pump_kw
+    assert max(s.base_nominal_kw) > max(a.base_nominal_kw) + 9
+
+
+def test_stress_summary_is_labelled(tmp_path):
+    s = run(1, tmp_path, morning_bump_kw=model.BASE_MORNING_BUMP_KW + 10)
+    assert s["morning_bump_kw"] == model.BASE_MORNING_BUMP_KW + 10
+    assert "Stress test" in (tmp_path / "summary.md").read_text(encoding="utf-8")
+
+
 def test_stuck_thermostat_detected_within_minutes():
     fleet = model.load_fleet()
     assert 0 < model.fault_detection_latency_min(fleet[0], 55, 12.0) < 12

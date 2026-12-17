@@ -68,7 +68,9 @@ class Scenario:
         return int((t - self.start) / STEP)
 
 
-def make_scenario(seed: int, fleet: list[Device], day_ist: datetime | None = None) -> Scenario:
+def make_scenario(seed: int, fleet: list[Device], day_ist: datetime | None = None,
+                  morning_bump_kw: float = BASE_MORNING_BUMP_KW) -> Scenario:
+    """`morning_bump_kw` above the default is a stress test: less headroom, so some delays become unavoidable."""
     rng = random.Random(seed)
     day_ist = day_ist or datetime(2026, 12, 21, tzinfo=IST) + timedelta(days=seed % 5)   # weekdays
     start = (day_ist + timedelta(hours=4, minutes=30)).astimezone(timezone.utc)
@@ -89,7 +91,7 @@ def make_scenario(seed: int, fleet: list[Device], day_ist: datetime | None = Non
     for i in range(n):
         ist_min = (start + i * STEP).astimezone(IST)
         mins = ist_min.hour * 60 + ist_min.minute
-        v = BASE_NIGHT_KW + BASE_MORNING_BUMP_KW * math.exp(-((mins - peak_t) / 75) ** 2)
+        v = BASE_NIGHT_KW + morning_bump_kw * math.exp(-((mins - peak_t) / 75) ** 2)
         nominal.append(v)
     noise = 0.0
     for v in nominal:

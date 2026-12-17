@@ -33,14 +33,14 @@ LABEL = {"unmanaged": "Unmanaged", "timer": "Individual timers", "gridguard": "G
 DEBT_DECAY = 0.5      # fairness memory: yesterday's lateness counts half today
 
 
-def run(mornings: int, out_dir: Path) -> dict:
+def run(mornings: int, out_dir: Path, morning_bump_kw: float = model.BASE_MORNING_BUMP_KW) -> dict:
     fleet = model.load_fleet()
     out_dir.mkdir(parents=True, exist_ok=True)
     rows, debt = [], {}
     gg_late: Counter = Counter()     # GridGuard: flat → mornings late (feature 4 evidence: do delays rotate?)
     t0 = time.time()
     for seed in range(mornings):
-        sc = model.make_scenario(seed, fleet)
+        sc = model.make_scenario(seed, fleet, morning_bump_kw=morning_bump_kw)
         for mode in MODES:
             r = model.simulate(sc, fleet, mode, delay_debt=debt if mode == "gridguard" else None)
             if mode == "gridguard":   # rotate unavoidable delays: late flats get priority next morning
@@ -59,7 +59,7 @@ def run(mornings: int, out_dir: Path) -> dict:
     # D1: detection latency for a stuck thermostat, every tank size / target in the fleet, per morning inlet.
     latencies = []
     for seed in range(mornings):
-        sc = model.make_scenario(seed, fleet)
+        sc = model.make_scenario(seed, fleet, morning_bump_kw=morning_bump_kw)
         for d in fleet[:3]:          # 15 L, 15 L, 25 L
             lat = model.fault_detection_latency_min(d, sc.target_c[d.flat_id], sc.real_inlet_c)
             if lat is not None:
@@ -73,7 +73,7 @@ def run(mornings: int, out_dir: Path) -> dict:
         [{k: r[k] for k in ("scenario_id", "mode", "peak_kw", "over_limit_min", "on_time_pct", "kwh")} for r in rows],
         indent=1), encoding="utf-8")
 
-    summary = {"mornings": mornings, "flats": len(fleet), "modes": {}}
+    summary = {"mornings": mornings, "flats": len(fleet), "morning_bump_kw": morning_bump_kw, "modes": {}}
     for mode in MODES:
         rs = [r for r in rows if r["mode"] == mode]
         summary["modes"][mode] = {
@@ -113,7 +113,12 @@ def run(mornings: int, out_dir: Path) -> dict:
 
 def render(s: dict) -> str:
     lines = [f"# GridGuard benchmark: {s['mornings']} seeded mornings × {s['flats']} flats",
-             "", "Identical inputs per morning for every mode. Modelled, not measured (simulated building).", "",
+             "", "Identical inputs per morning for every mode. Modelled, not measured (simulated building).", ""]
+    if s.get("morning_bump_kw", model.BASE_MORNING_BUMP_KW) != model.BASE_MORNING_BUMP_KW:
+        lines += [f"**Stress test:** morning base-load bump {s['morning_bump_kw']:g} kW instead of "
+                  f"{model.BASE_MORNING_BUMP_KW:g} kW (less headroom, so some delays are unavoidable). "
+                  "Not the headline result.", ""]
+    lines += [
              "| Mode | Avg peak kW | Worst peak kW | Min > 68 kW | Min > 72 kW | Mornings > 72 kW | On time avg | On time worst | Max late min | kWh avg |",
              "|---|---|---|---|---|---|---|---|---|---|"]
     for mode in MODES:
@@ -139,9 +144,14 @@ def render(s: dict) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--mornings", type=int, default=100)
-    ap.add_argument("--out", type=Path, default=ROOT / "results")
+    ap.add_argument("--out", type=Path, default=None, help="default results/ (stress runs: results/stress/)")
+    ap.add_argument("--morning-bump-kw", type=float, default=model.BASE_MORNING_BUMP_KW,
+                    help=f"stress test for fairness: morning base-load bump (default {model.BASE_MORNING_BUMP_KW:g})")
     a = ap.parse_args()
-    s = run(a.mornings, a.out)
+    stress = a.morning_bump_kw != model.BASE_MORNING_BUMP_KW
+    # a stress run never lands in results/metrics.json, so it can't be uploaded as the headline benchmark by mistake
+    out = a.out or (ROOT / "results" / "stress" if stress else ROOT / "results")
+    s = run(a.mornings, out, a.morning_bump_kw)
     print(render(s))
     return 0
 
