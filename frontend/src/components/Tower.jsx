@@ -16,7 +16,7 @@ const FLOOR_H = (GROUND - TOP) / FLOORS
 const WIN_W = 38, WIN_H = 26
 const GAP = (X1 - X0 - 2 * 16 - PER * WIN_W) / (PER - 1)
 
-const LABEL = { heating: 'Heating', queued: 'Scheduled', paused: 'Paused for building load', idle: 'Idle',
+export const LABEL = { heating: 'Heating', queued: 'Scheduled', paused: 'Paused for building load', idle: 'Idle',
   override: 'Manual override', no_data: 'No recent data', opt_out: 'Opted out (own timer)' }
 
 const kwY = (kw) => GROUND - (Math.min(kw, SCALE_KW) / SCALE_KW) * (GROUND - TOP)

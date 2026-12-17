@@ -6,7 +6,7 @@ import ActionFeed, { ACTIONS, LiveBadge, advance, lastSeenMs, LIVE_SECONDS, star
 import Comparison from './Comparison'
 import LoadChart from './LoadChart'
 import ResidentsPanel from './ResidentsPanel'
-import Tower, { TowerLegend } from './Tower'
+import Tower, { TowerLegend, LABEL } from './Tower'
 import { Bolt, Flame } from './icons'
 
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
@@ -75,7 +75,7 @@ function Report() {
   return (
     <section className="panel report">
       <div className="panel-head">
-        <div><div className="eyebrow">Amazon Bedrock</div><h2 style={{ marginTop: 6 }}>Admin summary</h2></div>
+        <div><div className="eyebrow">Report for the building manager</div><h2 style={{ marginTop: 6 }}>Admin summary</h2></div>
         <button className="btn primary" onClick={generate} disabled={busy}>{busy ? 'Writing…' : rep ? 'Regenerate' : 'Generate summary'}</button>
       </div>
       {error && <p className="error">{error}</p>}
@@ -83,8 +83,8 @@ function Report() {
         <p className="muted small">Three plain-language bullets written only from the computed metrics. Every number is checked against the data before it is shown; if a check fails, a fixed template is used instead.</p>
       ) : (
         <>
-          <span className={`pill ${rep.source === 'bedrock' ? 'good' : ''}`}>
-            {rep.source === 'bedrock' ? `✓ Bedrock · ${rep.model_id} · numbers verified` : `Template · ${rep.fallback_reason}`}
+          <span className={`pill ${rep.source === 'bedrock' ? 'good' : ''}`} title={rep.source === 'bedrock' ? rep.model_id : rep.fallback_reason}>
+            {rep.source === 'bedrock' ? '✓ Written by Amazon Bedrock · every number checked' : 'Written from a fixed template · AI summary is off'}
           </span>
           <ul>{rep.bullets.map((b) => <li key={b}>{b}</li>)}</ul>
         </>
@@ -129,20 +129,24 @@ function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
   return (
     <section className="kpi demo-controls" style={{ padding: 16 }}>
       <div className="panel-head" style={{ marginBottom: 12 }}>
-        <div className="eyebrow">Demo controls · through AWS IoT Core</div>
+        <div className="eyebrow">Demo only · try what GridGuard does</div>
         <LiveBadge data={data} offline={offline} />
       </div>
       {!live && !offline && <p className="small demo-off">The building simulator is not sending data, so the building can't react to these buttons. Start it (<span className="mono">simulator/run_live.py</span>) and the badge turns green.</p>}
+      <p className="tiny dim" style={{ margin: '0 0 12px' }}>These buttons act on the simulated building through AWS IoT Core, so you can watch GridGuard react.</p>
       <div style={{ display: 'grid', gap: 12 }}>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Building load</div>
-          <div className="row">{b('pump_on', <><Bolt style={{ width: 16 }} /> Water pump ON</>, 'cold')}{b('pump_off', 'Pump OFF')}{b('replan', 'Replan now')}</div></div>
+          <div className="row">{b('pump_on', <><Bolt style={{ width: 16 }} /> Water pump ON</>, 'cold')}{b('pump_off', 'Pump OFF')}{b('replan', 'Replan now')}</div>
+          <p className="tiny dim" style={{ margin: '6px 0 0' }}>The pump takes 5 kW the geysers can't use. GridGuard moves heating to make room.</p></div>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Fault</div>
           <div className="row">
             <select value={flat} onChange={(e) => setFlat(e.target.value)} aria-label="Flat" style={{ width: 96 }}>{FLATS.map((f) => <option key={f}>{f}</option>)}</select>
-            {b('inject_fault', 'Inject stuck thermostat', 'danger')}{b('clear_fault', 'Clear')}
-          </div></div>
+            {b('inject_fault', 'Simulate stuck thermostat', 'danger')}{b('clear_fault', 'Fix it')}
+          </div>
+          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Pick a flat (or click its window). Its geyser keeps heating when it should stop, and the admin gets a warning.</p></div>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Connectivity</div>
-          <div className="row">{b('cloud_disconnect', 'Disconnect cloud')}{b('cloud_reconnect', 'Reconnect')}</div></div>
+          <div className="row">{b('cloud_disconnect', 'Cut internet')}{b('cloud_reconnect', 'Restore internet')}</div>
+          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Without internet, each geyser follows the plan it already saved, so no new peak appears.</p></div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {run ? <ActionFeed run={run} onClose={() => setRun(null)} /> : (
@@ -158,7 +162,7 @@ function TwinTable({ twin }) {
       <table className="data">
         <thead><tr><th>Flat</th><th>State</th><th>kW</th><th>Tank</th><th>Mode</th><th>Plan</th></tr></thead>
         <tbody>{twin.map((t) => (
-          <tr key={t.flat_id}><td>{t.flat_id}{t.alert ? ' ⚠' : ''}</td><td>{t.state}</td><td>{t.kw}</td><td>{t.tank_l} L</td><td>{t.mode === 'opt_out' ? 'opted out' : 'managed'}</td><td>v{t.plan_version}</td></tr>
+          <tr key={t.flat_id}><td>{t.flat_id}{t.alert ? ' ⚠' : ''}</td><td>{LABEL[t.state] || t.state}</td><td>{t.kw}</td><td>{t.tank_l} L</td><td>{t.mode === 'opt_out' ? 'opted out' : 'managed'}</td><td>v{t.plan_version}</td></tr>
         ))}</tbody>
       </table>
     </div>
@@ -243,6 +247,7 @@ export default function AdminView() {
               { label: 'Geysers', kw: latest.geysers_kw ?? 0, color: 'var(--series-3)' },
             ]} />
           )}
+          <p className="tiny dim" style={{ margin: 0 }}>Budget {limits.planning_budget_kw} kW = the most GridGuard plans for. Ceiling {limits.ceiling_kw} kW = what the building's supply can safely give.</p>
           <div className="kpis">
             <div className="kpi"><div className="eyebrow"><Flame style={{ width: 12, verticalAlign: -1 }} /> Heating</div><div className="v">{heating}<small>/ {twin.length}</small></div><div className="s">{queued} scheduled · {paused} paused</div></div>
             <div className="kpi"><div className="eyebrow">Pump</div><div className="v">{building?.pump_kw ?? 0}<small>kW</small></div><div className="s">{building?.pump_kw ? 'running, capacity adjusted' : 'off'}</div></div>

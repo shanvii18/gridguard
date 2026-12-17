@@ -538,3 +538,8 @@ table.data tr.highlight td:first-child { box-shadow: inset 2px 0 0 var(--heat); 
   .live-dot, .af-ic.wait, .tw-ring, .tw-pump.on .tw-fan, .tower .win.flash, .tw-sweep { animation: none; }
 }
 .af-note { margin: 12px 0 0; font-size: 11px; line-height: 1.45; color: var(--text-3, #8a97a8); border-top: 1px dashed #2a3646; padding-top: 8px; }
+
+/* First-visit guide on the resident page: three plain steps. */
+.howto { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.howto li { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 12px; font-size: 14px; color: var(--text-2); }
+.howto b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--heat); color: #1a0f05; font: 600 13px var(--mono); }

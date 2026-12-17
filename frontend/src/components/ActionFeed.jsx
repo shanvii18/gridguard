@@ -62,7 +62,7 @@ export const ACTIONS = {
     replanStep(),
   ] },
   replan: { title: 'Replan now', needsLive: false, steps: [replanStep('Scheduler Lambda ran on every flat')] },
-  inject_fault: { title: 'Inject stuck thermostat', needsLive: true, flat: true,
+  inject_fault: { title: 'Simulate stuck thermostat', needsLive: true, flat: true,
     note: 'Demo fast-forward: the simulator starts this geyser as if it had already been heating far past a normal cycle, so the alert shows in about a minute. In real life it is caught 8–14 min after a normal cycle would end.',
     steps: [
     { id: 'draw', label: 'Geyser keeps drawing full power', wait: 90, check: (c) => {
@@ -83,7 +83,7 @@ export const ACTIONS = {
       return a ? { ok: true, detail: 'suspected stuck thermostat · advisory only, the geyser is never switched off by GridGuard' } : null
     } },
   ] },
-  clear_fault: { title: 'Clear fault', needsLive: true, flat: true, steps: [
+  clear_fault: { title: 'Fix stuck thermostat', needsLive: true, flat: true, steps: [
     { id: 'stop', label: 'Thermostat works again', wait: 120, check: (c) => {
       const t = flatOf(c.data, c.flat)
       return t && t.kw === 0 && ms(t.last_seen) >= c.t0 - 1000 ? { ok: true, detail: `${c.flat} stopped drawing power` } : null
@@ -91,7 +91,7 @@ export const ACTIONS = {
     { id: 'resolved', label: 'Alert closes by itself when the geyser goes idle', wait: 120, check: (c) =>
       (c.data?.open_alerts || []).some((x) => x.flat_id === c.flat) ? null : { ok: true, detail: 'moved to alert history' } },
   ] },
-  cloud_disconnect: { title: 'Disconnect cloud', needsLive: true, steps: [
+  cloud_disconnect: { title: 'Cut internet', needsLive: true, steps: [
     { id: 'silent', label: 'Building goes offline (no messages reach AWS)', wait: 120, check: (c) => {
       const age = secs(lastSeenMs(c.data), Date.now())
       return age >= 45 ? { ok: true, detail: `silent for ${age} s` } : { ok: null, detail: `last message ${age} s ago · waiting for missed updates` }
@@ -99,7 +99,7 @@ export const ACTIONS = {
     { id: 'cached', label: 'Geysers keep running their cached plans', check: () =>
       ({ ok: true, detail: 'only valid segments, under a safe local budget (68 kW − last known load − 2 kW)' }) },
   ] },
-  cloud_reconnect: { title: 'Reconnect', needsLive: false, steps: [
+  cloud_reconnect: { title: 'Restore internet', needsLive: false, steps: [
     { id: 'back', label: 'All 50 flats report in again', wait: 90, check: (c) => {
       const b = c.data?.building
       return b && ms(b.timestamp) >= c.t0 - 1000 ? { ok: true, detail: `fresh data at ${fmtTime(b.timestamp)} IST` } : null

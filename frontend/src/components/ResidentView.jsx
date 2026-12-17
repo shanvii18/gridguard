@@ -16,8 +16,17 @@ const PRESETS = {
 }
 const C = 4.186
 
+// API messages are written for developers; residents get the same meaning in plain words.
+function friendly(msg = '') {
+  if (msg.includes('between 5 minutes and 7 days')) return 'Pick a time at least 5 minutes from now (and within the next 7 days).'
+  if (msg.includes('active requests')) return 'You already have 5 hot-water times saved. That is the most one flat can have.'
+  if (msg.includes('opted out')) return 'GridGuard is switched off for your flat. Turn it on below to save hot-water times.'
+  if (msg.includes('own flat')) return 'You can only see and change your own flat.'
+  return msg
+}
+
 function repeatText(days) {
-  if (!days?.length) return 'One-off'
+  if (!days?.length) return 'Just once'
   const key = Object.keys(PRESETS).find((k) => PRESETS[k].days.join() === days.join())
   return key && key !== 'once' ? PRESETS[key].label : days.map((d) => DAY_LABEL[d]).join(', ')
 }
@@ -41,7 +50,7 @@ function progress(data) {
   return 0
 }
 
-function Tank({ frac, inlet, target, heating }) {
+function Tank({ frac, inlet, target, heating, estimated }) {
   const temp = inlet + frac * (target - inlet)
   const h = 200, top = 26
   const level = top + h * (1 - frac)
@@ -67,7 +76,7 @@ function Tank({ frac, inlet, target, heating }) {
         {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="117" x2="125" y1={top + h * f} y2={top + h * f} stroke="#2a3646" />)}
         <text x="75" y={top + h + 26} textAnchor="middle" fontSize="20" fill="#e9eef4" fontFamily="var(--mono)" fontWeight="500">{Math.round(temp)}°C</text>
       </svg>
-      <div className="tank-cap">{Math.round(frac * 100)}% heated · target {target} °C</div>
+      <div className="tank-cap">{Math.round(frac * 100)}% heated · target {target} °C{estimated ? ' · estimate' : ''}</div>
     </div>
   )
 }
@@ -135,20 +144,20 @@ function Hero({ data }) {
             </div>
             {plan.infeasible ? (
               <p className="lede"><span className="pill warning" style={{ marginRight: 8 }}>⚠ building at capacity</span>
-                {next ? `${fmtTime(next.ready_by)} could not fit within the building's power budget. ` : ''}This is the earliest time without overloading the supply.</p>
+                {next ? `${fmtTime(next.ready_by)} was not possible: too many geysers need power at that time. ` : ''}This is the earliest time your water can be hot without overloading the building.</p>
             ) : (
               <p className="lede">
                 {heating ? <><Flame style={{ width: 15, verticalAlign: -2, color: 'var(--heat)' }} /> Heating now. </> : null}
                 Geyser on {segs.map((s) => `${fmtTime(s.start)}–${fmtTime(s.end)}`).join(' and ')}
-                {segs.length > 1 ? ', split in two to stay within the building budget.' : '.'} About {est.minutes} min for {est.kwh} kWh.
+                {segs.length > 1 ? ', split in two so the building stays within its power limit.' : '.'} About {Math.round(est.minutes)} min of heating, {est.kwh} units (kWh) of electricity.
               </p>
             )}
             <Timeline segs={segs} ready={ready} />
-            <p className="footnote">Plan v{plan.version}. If the internet drops, your geyser keeps this schedule until {fmtDateTime(plan.valid_until)}.</p>
+            <p className="footnote" title={`Plan version ${plan.version}`}>Saved on your geyser: even if the internet drops, it follows this plan until {fmtDateTime(plan.valid_until)}.</p>
           </>
         )}
       </div>
-      <Tank frac={optedOut ? 0 : frac} inlet={est.inlet_c} target={est.target_c} heating={heating} />
+      <Tank frac={optedOut ? 0 : frac} inlet={est.inlet_c} target={est.target_c} heating={heating} estimated={!st} />
     </section>
   )
 }
@@ -171,7 +180,7 @@ function Controls({ data, onChanged, flatId }) {
       setMsg(`Asked for hot water by ${fmtTime(toUtcIso(ready))}. It starts now if the building has room; otherwise you'll see the earliest time above.`)
       setTimeout(onChanged, 1200)
     } catch (e) {
-      setErr(e.message)
+      setErr(friendly(e.message))
     } finally {
       setBusy('')
     }
@@ -183,10 +192,10 @@ function Controls({ data, onChanged, flatId }) {
     setMsg('')
     try {
       await api.setMode(managed ? 'opt_out' : 'managed', flatId)
-      setMsg(managed ? 'Opted out. Your geyser now follows its own timer.' : 'Welcome back. GridGuard is planning your next heat-up.')
+      setMsg(managed ? 'Switched off. Your geyser now follows its own timer.' : 'Switched on. GridGuard is planning your next heat-up.')
       onChanged()
     } catch (e) {
-      setErr(e.message)
+      setErr(friendly(e.message))
     } finally {
       setBusy('')
     }
@@ -198,17 +207,18 @@ function Controls({ data, onChanged, flatId }) {
         <div>
           <div className="eyebrow">Need it sooner?</div>
           <h2 style={{ marginTop: 6 }}>Heat now</h2>
-          <p className="muted small" style={{ margin: '6px 0 12px' }}>Starts straight away if the building has spare power, otherwise gives you the earliest time. It never pushes the building over its budget.</p>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>Starts straight away if the building has spare power. If not, you see the earliest time it can start. It never overloads the building.</p>
           <button className="btn primary" onClick={heatNow} disabled={!!busy || !managed}><Bolt style={{ width: 16 }} />{busy === 'heat' ? 'Asking…' : `Heat now (~${Math.round(est.minutes)} min)`}</button>
+          {!managed && <p className="small muted" style={{ marginTop: 8 }}>Switch GridGuard on to use Heat now.</p>}
         </div>
         <div>
           <div className="eyebrow">Your choice</div>
           <h2 style={{ marginTop: 6 }}>GridGuard scheduling</h2>
-          <p className="muted small" style={{ margin: '6px 0 12px' }}>On: GridGuard times your geyser around the building. Off: your geyser runs on its own timer.</p>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>On: GridGuard picks a safe time to heat your water, and it is still hot when you need it. Off: your geyser uses its own timer. You can change this any time.</p>
           <label className="switch">
             <input type="checkbox" checked={managed} onChange={toggle} disabled={!!busy} />
             <span className="track" aria-hidden="true" />
-            <span>{managed ? 'On (opted in)' : 'Off (opted out)'}</span>
+            <span>{managed ? 'On · GridGuard plans my geyser' : 'Off · my geyser uses its own timer'}</span>
           </label>
         </div>
       </div>
@@ -235,18 +245,18 @@ function Calculator({ est, tariff }) {
         <button className="btn link" onClick={() => setV({ tank: est.tank_l, inlet: est.inlet_c, target: est.target_c, kw: est.rated_kw, loss: est.loss_factor })}>Reset to my geyser</button>
       </div>
       <div className="calc-grid">
-        {field('tank', 'Tank (L)', { min: 5, max: 200, step: 1 })}
-        {field('inlet', 'Inlet °C', { min: 0, max: 40, step: 0.5 })}
-        {field('target', 'Target °C', { min: 30, max: 75, step: 1 })}
-        {field('kw', 'Power (kW)', { min: 0.5, max: 6, step: 0.1 })}
-        {field('loss', 'Loss factor', { min: 1, max: 2, step: 0.05 })}
+        {field('tank', 'Tank size (litres)', { min: 5, max: 200, step: 1 })}
+        {field('inlet', 'Cold water in (°C)', { min: 0, max: 40, step: 0.5 })}
+        {field('target', 'Hot water target (°C)', { min: 30, max: 75, step: 1 })}
+        {field('kw', 'Geyser power (kW)', { min: 0.5, max: 6, step: 0.1 })}
+        {field('loss', 'Heat loss allowance (×)', { min: 1, max: 2, step: 0.05 })}
       </div>
       <div className="calc-out">
         <div className="kpi"><div className="eyebrow">Time</div><div className="v">{minutes ? minutes.toFixed(1) : '–'}<small>min</small></div></div>
-        <div className="kpi"><div className="eyebrow">Energy</div><div className="v">{kwh ? kwh.toFixed(2) : '–'}<small>kWh</small></div></div>
+        <div className="kpi"><div className="eyebrow">Energy</div><div className="v">{kwh ? kwh.toFixed(2) : '–'}<small>units</small></div><div className="s">1 unit = 1 kWh</div></div>
         <div className="kpi"><div className="eyebrow">Cost</div><div className="v">{kwh && tariff ? `₹${(kwh * tariff).toFixed(1)}` : '–'}</div><div className="s">{tariff ? `at ₹${tariff}/kWh (assumed)` : 'no tariff set'}</div></div>
       </div>
-      <p className="footnote">t = m × 4.186 × ΔT ÷ P × loss factor. A physics model with editable assumptions, not a measurement.</p>
+      <p className="footnote">Change any number to see how long your geyser needs. "Heat loss allowance" covers heat that escapes while heating (1.25 = 25 % extra). Formula: t = m × 4.186 × ΔT ÷ P × loss. An estimate from physics, not a measurement.</p>
     </section>
   )
 }
@@ -279,7 +289,7 @@ function RequestForm({ onCreated, disabled, flatId }) {
       setMsg(`Saved. Hot water by ${time} IST from ${fmtDate(ready_by)}.`)
       onCreated()
     } catch (err) {
-      setError(err.message)
+      setError(friendly(err.message))
     } finally {
       setBusy(false)
     }
@@ -289,12 +299,12 @@ function RequestForm({ onCreated, disabled, flatId }) {
     <section className="panel">
       <div className="eyebrow">Smart pre-heat</div>
       <h2 style={{ marginTop: 6 }}>When do you need hot water?</h2>
-      <p className="muted small" style={{ marginTop: 4 }}>You choose when. GridGuard chooses when to switch your geyser on.</p>
+      <p className="muted small" style={{ marginTop: 4 }}>You choose when you need it. GridGuard switches your geyser on at the right time, so your water is hot and the building never overloads.</p>
       <form onSubmit={submit} style={{ display: 'grid', gap: 16, marginTop: 14 }}>
         <label className="field"><span className="label">Ready by (IST)</span>
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
         </label>
-        <div className="field"><span className="label">Repeat</span>
+        <div className="field"><span className="label">Which days?</span>
           <div className="row">{Object.entries(PRESETS).map(([k, p]) => (
             <button type="button" key={k} className="chip" aria-pressed={preset === k} onClick={() => pickPreset(k)}>{p.label}</button>
           ))}</div>
@@ -302,13 +312,13 @@ function RequestForm({ onCreated, disabled, flatId }) {
             <button type="button" key={d} className="chip day" aria-pressed={days.includes(d)} onClick={() => toggleDay(d)}>{DAY_LABEL[d]}</button>
           ))}</div>
         </div>
-        <label className="field"><span className="label">Water temperature · <b className="mono" style={{ color: 'var(--heat)' }}>{target} °C</b></span>
+        <label className="field"><span className="label">How hot? · <b className="mono" style={{ color: 'var(--heat)' }}>{target} °C</b></span>
           <input type="range" min="35" max="60" step="1" value={target} onChange={(e) => setTarget(e.target.value)} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         {msg && <p className="ok-msg" role="status">✓ {msg}</p>}
         <button className="btn primary" disabled={busy || disabled}>{busy ? 'Saving…' : 'Save'}</button>
-        {disabled && <p className="small muted">Turn GridGuard scheduling on to save routines.</p>}
+        {disabled && <p className="small muted">Switch GridGuard on (above) to save hot-water times.</p>}
       </form>
     </section>
   )
@@ -333,6 +343,13 @@ export default function ResidentView({ name, flatId }) {
       )}
       {data && (
         <>
+          {data.requests.length === 0 && data.device.mode !== 'opt_out' && (
+            <ol className="howto" aria-label="How GridGuard works">
+              <li><b>1</b> Tell us when you need hot water.</li>
+              <li><b>2</b> GridGuard switches your geyser on at a safe time.</li>
+              <li><b>3</b> Your water is hot on time, and the building never overloads.</li>
+            </ol>
+          )}
           <Hero data={data} />
           <Controls data={data} onChanged={refresh} flatId={flatId} />
           <div className="grid-2">
@@ -340,17 +357,17 @@ export default function ResidentView({ name, flatId }) {
             <div className="stack">
               <section className="panel">
                 <div className="eyebrow">Recurring routine</div>
-                <h2 style={{ marginTop: 6 }}>Your routines</h2>
-                {data.requests.length === 0 ? <p className="muted">None yet.</p> : (
+                <h2 style={{ marginTop: 6 }}>Your saved times</h2>
+                {data.requests.length === 0 ? <p className="muted">Nothing saved yet. Pick a time on the left and press Save.</p> : (
                   <table className="data" style={{ marginTop: 10 }}>
-                    <thead><tr><th>Ready by</th><th>Repeat</th><th>Temp</th></tr></thead>
+                    <thead><tr><th>Hot by</th><th>Days</th><th>How hot</th></tr></thead>
                     <tbody>{data.requests.map((r) => (
                       <tr key={r.request_id}><td className="mono">{fmtTime(r.ready_by)} IST</td><td>{repeatText(r.repeat_days)}</td><td>{r.target_c} °C</td></tr>
                     ))}</tbody>
                   </table>
                 )}
                 {metrics?.building && (
-                  <p className="footnote">Building right now: <b className="mono">{metrics.building.headroom_kw} kW</b> of headroom for geysers under the {metrics.limits.planning_budget_kw} kW budget.</p>
+                  <p className="footnote">Spare power in the building right now: <b className="mono">{metrics.building.headroom_kw} kW</b> for geysers (the building's safe limit is {metrics.limits.planning_budget_kw} kW).</p>
                 )}
               </section>
               <Calculator est={data.heating_estimate} tariff={tariff} />
