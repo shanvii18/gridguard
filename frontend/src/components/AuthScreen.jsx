@@ -17,13 +17,13 @@ function friendly(err) {
   if (n === 'CodeMismatchException') return 'That code is not right. Check the latest email from GridGuard.'
   if (n === 'ExpiredCodeException') return 'That code has expired. Send a new one.'
   if (n === 'LimitExceededException' || n === 'TooManyRequestsException') return 'Too many attempts. Wait a minute and try again.'
-  if (n === 'InvalidPasswordException') return 'Password needs 10+ characters with an uppercase letter, a lowercase letter, a number and a special character.'
+  if (n === 'InvalidPasswordException') return 'Password needs 6+ characters with an uppercase letter, a lowercase letter, a number and a special character.'
   if (n === 'UserNotConfirmedException') return 'Please confirm your email first.'
   return err?.message || 'Something went wrong. Try again.'
 }
 
 function Rules({ pw }) {
-  const all = [['10+ characters', pw.length >= 10], ['uppercase', /[A-Z]/.test(pw)], ['lowercase', /[a-z]/.test(pw)], ['number', /[0-9]/.test(pw)], ['special character', /[^A-Za-z0-9]/.test(pw)]]
+  const all = [['6+ characters', pw.length >= 6], ['uppercase', /[A-Z]/.test(pw)], ['lowercase', /[a-z]/.test(pw)], ['number', /[0-9]/.test(pw)], ['special character', /[^A-Za-z0-9]/.test(pw)]]
   return (
     <div className="pw-rules" aria-live="polite">
       {all.map(([t, ok]) => <span key={t} className={ok ? 'ok' : ''}>{ok ? '✓' : '○'} {t}</span>)}

@@ -318,7 +318,7 @@ Resources:
       AutoVerifiedAttributes: [email]
       UsernameConfiguration: { CaseSensitive: false }
       Policies:
-        PasswordPolicy: { MinimumLength: 10, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: true }
+        PasswordPolicy: { MinimumLength: 6, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: true }
       Schema:
         - Name: name
           AttributeDataType: String

@@ -78,7 +78,7 @@ aws cognito-idp admin-create-user --user-pool-id $POOL --username $ADMIN --messa
 aws cognito-idp admin-set-user-password --user-pool-id $POOL --username $ADMIN --password '<Strong-Pass-123>' --permanent --profile gridguard
 aws cognito-idp admin-add-user-to-group --user-pool-id $POOL --username $ADMIN --group-name admin --profile gridguard
 ```
-- [ ] Passwords: 10+ characters with upper, lower, a number and a special character. Keep them out of Git and chat. Nobody can read a password back from Cognito (only reset it).
+- [ ] Passwords: 6+ characters with upper, lower, a number and a special character. Keep them out of Git and chat. Nobody can read a password back from Cognito (only reset it).
 - [ ] Test the resident path: open the app → "I'm new here" → sign up with a second email you can read → enter the code → "Almost there" screen → as admin, approve with a flat → resident clicks **Check again** → resident dashboard.
 - [ ] Cognito's built-in email sender allows about 50 emails a day. That is fine for the demo; don't load-test sign-ups.
 

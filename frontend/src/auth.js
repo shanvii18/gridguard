@@ -139,7 +139,7 @@ export async function logout() {
 /** Cognito password policy (infra/template.yaml): 10+ chars, upper, lower, number. */
 export function passwordProblems(pw) {
   const out = []
-  if (pw.length < 10) out.push('10+ characters')
+  if (pw.length < 6) out.push('6+ characters')
   if (!/[A-Z]/.test(pw)) out.push('an uppercase letter')
   if (!/[a-z]/.test(pw)) out.push('a lowercase letter')
   if (!/[0-9]/.test(pw)) out.push('a number')
