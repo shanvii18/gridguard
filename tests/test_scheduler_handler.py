@@ -56,8 +56,9 @@ def test_current_plans_loaded_for_next_run(env):
 
 
 def test_eventbridge_event_is_tick_and_core_missing_is_safe(env, monkeypatch):
-    from gridguard_shared import scheduler
-    monkeypatch.setattr(sh, "CORE", scheduler.plan_building)   # Manas's stub
+    def stub(inp):
+        raise NotImplementedError("core not deployed")
+    monkeypatch.setattr(sh, "CORE", stub)
     out = sh.handler({"source": "aws.events", "detail-type": "Scheduled Event"})
     assert out == {"status": "core_not_implemented", "reason": "tick"}
 

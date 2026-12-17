@@ -1,0 +1,352 @@
+[
+ {
+  "flat_id": "F01",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F02",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F03",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F04",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F05",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F06",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F07",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F08",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F09",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F10",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F11",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F12",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F13",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "opt_out",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F14",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F15",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F16",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F17",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F18",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F19",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F20",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F21",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F22",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F23",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F24",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F25",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F26",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F27",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F28",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F29",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F30",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F31",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F32",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F33",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F34",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F35",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F36",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F37",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "opt_out",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F38",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F39",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F40",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F41",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F42",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F43",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F44",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F45",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F46",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F47",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F48",
+  "tank_l": 25,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F49",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ },
+ {
+  "flat_id": "F50",
+  "tank_l": 15,
+  "rated_kw": 2,
+  "mode": "managed",
+  "plan_version": 0
+ }
+]

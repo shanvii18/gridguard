@@ -121,7 +121,7 @@ Telemetry `energy_kwh` = energy used in the **current heating cycle** (resets ea
 |---|---|---|
 | `gridguard/telemetry/{flat_id}` | simulator → cloud | Telemetry |
 | `gridguard/building` | simulator → cloud | BuildingLoad (publish every step **and** immediately when the pump switches) |
-| `gridguard/cmd/{flat_id}` | cloud → simulator | `{flat_id, version, valid_until, issued_at, segments:[{start,end,status}]}`: cache it; reject a version lower than the one held (stale command); heat only inside segments; after `valid_until` with no newer plan, defer unplanned heating (playbook slide 09) |
+| `gridguard/cmd/{flat_id}` | cloud → simulator | `{flat_id, version, valid_until, issued_at, mode, segments:[{start,end,status}]}` (`mode` = D6): cache it; reject a version lower than the one held (stale command); heat only inside segments; after `valid_until` with no newer plan, defer unplanned heating (playbook slide 09) |
 | `gridguard/demo` | cloud → simulator | `{action, issued_at, flat_id?}`; actions `pump_on, pump_off, inject_fault, clear_fault, cloud_disconnect, cloud_reconnect` (`replan` is handled in the cloud) |
 
 **API** (HTTP API + Cognito ID token in `Authorization`; groups `admin` / `resident`, residents carry `custom:flat_id`):
@@ -130,22 +130,24 @@ Telemetry `energy_kwh` = energy used in the **current heating cycle** (resets ea
 | `POST /requests` `{ready_by, target_c, repeat_days, priority?, flat_id?}` | resident (own flat) · admin (any) | 201 `{request}`; triggers replan. 400 invalid, 403 other flat, 409 opted out, 429 >5 active |
 | `GET /my-plan[?flat_id=]` | resident (own) · admin | `{device, plan{version, segments, ready_at, infeasible, eta, valid_until}, requests, status, alert, heating_estimate}` |
 | `GET /metrics[?report=1]` | everyone: `{limits, building, benchmark}` · admin adds `{open_alerts, twin[50], load_trace}` and `report` | benchmark = per-mode averages + `peak_reduction_vs_*_pct` |
-| `POST /demo` `{action, flat_id?}` | admin | 202; publishes to `gridguard/demo` (or replans) |
+| `POST /demo` `{action, flat_id?}` | admin | 202; publishes to `gridguard/demo` (or replans; `cloud_reconnect` also replans) |
+| `POST /my-device` `{mode, flat_id?}` (D6) | resident (own) · admin | 200 `{mode, changed, plan_version}`; bumps plan_version, sends `cmd` with the mode, replans |
+| `GET /residents` · `POST /residents` `{username, action: approve\|reject\|reset_password, flat_id?}` (D5) | admin | pending sign-ups + approved residents (never passwords); approve sets `custom:flat_id` + group `resident` |
 `repeat_days` are **IST weekdays**. `ready_by` = next occurrence (UTC). Infeasible plan = segment with status `infeasible`; its `end` is the ETA.
 
-**Scheduler interface (Manas implements):** `shared/gridguard_shared/scheduler.py` → `plan_building(SchedulerInput) -> {flat_id: [Segment]}` (max 2 segments, changed flats only). Called by the Scheduler Lambda (EventBridge every 5 min, new request, building-load jump, admin replan) **and** by the local benchmark, so both run the same code. Until implemented it raises `NotImplementedError`, and the Lambda safely does nothing.
+**Scheduler core:** `shared/gridguard_shared/scheduler.py` → `plan_building(SchedulerInput) -> {flat_id: [Segment]}` (max 2 segments, changed flats only; a flat whose requests are gone gets its remaining segments back as `cancelled`). Called by the Scheduler Lambda (EventBridge every 5 min, new request, building-load jump, admin replan) **and** by `simulator/benchmark.py`, so both run the same code. First version written Dec 17 in Shanvi's session (owner still Manas, see Handoff Log). Optional inputs used by the benchmark only: `forecast_kw`, `delay_debt`, `inlet_c`.
 **DynamoDB:** `gridguard-dev-{devices|telemetry|requests|plans|metrics|alerts}`. Keys: devices `flat_id` · telemetry `flat_id`+`timestamp` (TTL `expires_at`) · requests `flat_id`+`request_id` · plans `flat_id`+`plan_key` (`{version:08d}#{start}`) · metrics `scenario_id`+`mode` · alerts `flat_id`+`alert_key` (`OPEN` = active, else `opened_at` for history, TTL `expires_at` 30 days).
 
 ## Repo layout
 ```
 shared/gridguard_shared/  contract, physics, fault (D1), scheduler interface (Manas), aws helpers (Lambda layer)
-simulator/                Manas: 50-flat simulator + benchmark (+ devices.json fleet file)
+simulator/                Manas: model.py (physics + 3 modes), benchmark.py (100 mornings), devices.json (fleet)
 backend/ingest/           Shanvi: ingest Lambda (telemetry + building load → DynamoDB, fault alerts, replan trigger)
 backend/scheduler/        Shanvi: scheduler Lambda wiring (versioning, plans, IoT commands)
 backend/api/              Shanvi: API Lambda, metrics view, Bedrock report (unit-aware number validation)
 frontend/                 Shanvi: React + Vite resident/admin UI (Amplify Hosting via amplify.yml)
 infra/                    SAM template (everything) + deployer IAM policy
-scripts/                  seed_devices.py (register the fleet in DynamoDB)
+scripts/                  seed_devices.py (fleet → DynamoDB), upload_metrics.py (benchmark → DynamoDB)
 docs/                     deploy checklist
 tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/python -m pytest -q)
 ```
@@ -178,6 +180,23 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 **D4: Bedrock report validation is unit-aware.**
 - A number followed by %, kW, kWh, min or INR must match a fact with that unit. Words such as "save", "bill" or "money" are rejected unless a tariff is configured. Reason: a test showed "saved 40%" passing a numbers-only check because 40 happened to be the average kWh. Covered by `tests/test_api.py`.
 
+**D5: Residents sign up themselves; an admin approves and assigns the flat.**
+- Sign-in screen asks in residents' words: "Already living here and have a login?" → Sign in, or "Just moved in?" → Create account (name, email, flat number, password; email code). Every password field has a show/hide (eye) button; "Forgot password" uses Cognito's email reset.
+- Cognito: `UsernameAttributes: [email]`, self sign-up on, `custom:requested_flat` writable by the user, `custom:flat_id` **not** writable by users. A new account has no group → no data access ("waiting for approval" screen) until an admin approves via `POST /residents` (sets `custom:flat_id` + group `resident`).
+- **Passwords are never readable by anyone**, developers included (Cognito stores only a hash). Admins/developers can see name, email, flat, status, dates, and can trigger a reset. That is the safe way to "access sign-in info" without a breach risk.
+
+**D6: Opt-in is a device mode the resident can switch (playbook #09).**
+- `POST /my-device {mode}` updates `Device.mode` (`managed|opt_out`), bumps `plan_version`, publishes a `cmd` with the new `mode` and no segments, and replans. Opted-out geysers run on their own thermostat/timer; the scheduler treats their power as uncontrolled load.
+- Capacity-aware override ("Heat now" in the UI) is a normal one-off request for now + heating time + 5 min: the scheduler starts it at once if the budget has room, otherwise the plan comes back `infeasible` with an ETA. It never bypasses the budget.
+- The ingest Lambda also replans immediately when an opted-out or override geyser starts drawing power (extension of D3).
+
+**D7: Heat as early as capacity allows inside the 90-min window.**
+- Window per request = [ready-by − 90 min, ready-by − 5 min]. The playbook's "latest feasible slot ends 5 min before deadline" is treated as the bound. Packing everyone at the bound left no slack, so any load rise made flats late.
+- Measured on 12 seeded mornings: latest-slot packing 78 % on time / 0.5 min > 68 kW; earliest-in-window 99 % / 0.1 min. Switch for experiments: env `GRIDGUARD_PLACEMENT=late`.
+- Also: when the measured load at a tick is already above budget, locked plans of the flats with the most slack are paused first (playbook "pause eligible heating"). Each re-placed plan keeps a history segment so heating already done is not counted twice.
+
+**Benchmark result (100 seeded mornings × 50 flats, `simulator/benchmark.py`, modelled):** GridGuard avg peak 67.4 kW (worst 70.6) vs unmanaged 80.3 (96.3) and timers 82.2 (100.4); mornings above the 72 kW ceiling 0 vs 95 vs 95; on time 99.1 % vs 76.7 % vs 99.1 %; D1 false alarms 0; stuck thermostat detected 8.3 min (15 L) / 13.5 min (25 L) after a healthy cycle would end. Assumptions are at the top of `simulator/model.py` (pump 5 kW, base 22 kW + 9 kW morning bump, 1 kW forecast margin, ready-by clusters 06:45 / 07:30).
+
 ## Handoff Log
 <!-- Newest first. Template:
 ### YYYY-MM-DD HH:MM IST — Name → Name
@@ -186,6 +205,14 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
+### 2026-12-17 — Shanvi (Day 1, evening) → Manas
+- Shanvi decided to have her session build a first version of Manas's parts so the full demo runs early. **Manas: please review, test and tune them. Don't rewrite them from scratch.** All are covered by tests (`pytest` must stay green).
+  - `shared/gridguard_shared/scheduler.py`: greedy EDF scheduler (D7), plan lock, safety replans, max two segments, infeasible → ETA, cancellation, fairness via `delay_debt` + daily rotation. Tests: `tests/test_scheduler_core.py`.
+  - `simulator/model.py` (physics, base load, pump, three modes), `simulator/benchmark.py` (100 mornings → `results/`), `simulator/devices.json` (50 flats; F13 and F37 opted out). `scripts/upload_metrics.py` loads `results/metrics.json` into DynamoDB.
+  - Still to do (Manas): `simulator/run_live.py`, the MQTT live runner for IoT Core (telemetry, building, cmd cache, demo actions, offline mode). Shanvi's session may start it if Manas hasn't.
+- New API routes: D5 (resident onboarding) and D6 (opt-in). Cognito pool changed to email sign-in + self sign-up (needs a fresh deploy; nothing deployed yet).
+- Still blocked: AWS account.
+
 ### 2026-12-17 — Shanvi (Day 1, afternoon) → Manas
 - Done (all tested locally, no AWS account yet; 147 pytest + `sam validate --lint` + `sam build` + `vite build` pass):
   - API Lambda: 4 playbook routes, resident/admin roles, privacy (residents only see their own flat + aggregates).
