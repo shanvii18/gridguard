@@ -134,6 +134,7 @@ Packages (`requirements-dev.txt`): `pytest` (tests), `boto3` (AWS SDK), `awsiots
 - Full first-deploy steps: [docs/aws-keys-checklist.md](docs/aws-keys-checklist.md).
 
 ### Change log (newest first; record every new requirement here)
+- 2026-12-18 (Shanvi, branch `ui-premium-polish`): frontend dev-only lint: `cd frontend && npm ci && npm run lint` (eslint 9 + react-hooks/react-refresh plugins, `frontend/eslint.config.js`). New `scripts/export_ui_data.py` writes `frontend/src/data/sim.json` (every simulated figure the website shows, from the model); run it after `simulator/benchmark.py`. No new Python packages.
 - 2026-12-17 night (Shanvi): no new installs. Manas now works in Shanvi's AWS account with his own IAM user (default profile). Simulator updates every 20 s; `scripts/seed_morning.py` added (boto3, already in requirements).
 - 2026-12-17 (Shanvi): no new installs. New Lambda `gridguard-dev-onboarding` (Cognito Post Confirmation trigger, 128 MB) needs a `sam deploy`. Root `package.json` is only a hosting shim for Amplify (builds `frontend/`).
 - 2026-12-17 (Shanvi): no new installs. Frontend loads fonts (Instrument Serif, Geist, Geist Mono) from Google Fonts at runtime (OFL licence, credited in `frontend/README.md`). Benchmark: `.venv/Scripts/python simulator/benchmark.py` (≈15 s, writes gitignored `results/`).

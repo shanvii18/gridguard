@@ -161,6 +161,7 @@ class RunResult:
     false_alarms: int = 0
     replans: int = 0
     trace: list[tuple[str, float, float, float]] = field(default_factory=list)   # t, base+pump, geysers, total
+    heating: list[list[str]] = field(default_factory=list)   # per minute: flats drawing power (keep_trace only; UI showcase)
 
     def metrics_row(self) -> dict:
         return {"scenario_id": self.scenario_id, "mode": self.mode, "peak_kw": round(self.peak_kw, 2),
@@ -199,6 +200,7 @@ def simulate(sc: Scenario, fleet: list[Device], mode: str, delay_debt: dict[str,
     temp_at_deadline: dict[str, float] = {}
     first_hot: dict[str, datetime] = {}
     trace = []
+    heating_now: list[list[str]] = []
     prev_pump = None
     was_on: dict[str, bool] = {}
 
@@ -268,6 +270,7 @@ def simulate(sc: Scenario, fleet: list[Device], mode: str, delay_debt: dict[str,
         over_ceiling += total > CEILING_KW + 1e-9
         if keep_trace:
             trace.append((to_iso(t), round(uncontrolled, 2), round(geysers_kw, 2), round(total, 2)))
+            heating_now.append(sorted(f for f, g in geysers.items() if g.kw > 0))
 
     late = {}
     on_time = 0
@@ -279,7 +282,7 @@ def simulate(sc: Scenario, fleet: list[Device], mode: str, delay_debt: dict[str,
         if not ok:
             late[f] = round(((hot or sc.end) - sc.ready_by[f]) / timedelta(minutes=1), 1)
     return RunResult(sc.scenario_id, mode, peak, over, over_ceiling, 100.0 * on_time / len(geysers),
-                     sum(g.total_kwh for g in geysers.values()), late, false_alarms, replans, trace)
+                     sum(g.total_kwh for g in geysers.values()), late, false_alarms, replans, trace, heating_now)
 
 
 def fault_detection_latency_min(device: Device, target_c: float, real_inlet_c: float, sample_min: float = 1.0) -> float | None:

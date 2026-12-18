@@ -56,3 +56,15 @@ def test_stress_summary_is_labelled(tmp_path):
 def test_stuck_thermostat_detected_within_minutes():
     fleet = model.load_fleet()
     assert 0 < model.fault_detection_latency_min(fleet[0], 55, 12.0) < 12
+
+
+def test_keep_trace_records_which_flats_heat_each_minute():
+    # Used by scripts/export_ui_data.py for the landing page's before/after building.
+    fleet = model.load_fleet()
+    sc = model.make_scenario(0, fleet)
+    r = model.simulate(sc, fleet, "unmanaged", keep_trace=True)
+    assert len(r.heating) == len(r.trace)
+    i = max(range(len(r.trace)), key=lambda k: r.trace[k][3])
+    # every listed flat draws its rated power: geyser kW at the peak minute matches the trace
+    rated = {d.flat_id: d.rated_kw for d in fleet}
+    assert abs(sum(rated[f] for f in r.heating[i]) - r.trace[i][2]) < 0.05
