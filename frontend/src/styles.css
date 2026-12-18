@@ -824,7 +824,7 @@ details.advanced .chev { color: var(--text-2); transition: transform .2s; }
 /* ---- Control room tabs (sticky under the header) ---- */
 .cr-tabs { position: sticky; top: 73px; z-index: 90; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   margin: calc(-1 * clamp(16px, 3vw, 36px)) calc(-1 * clamp(16px, 3vw, 36px)) 0; padding: 10px clamp(16px, 3vw, 36px);
-  background: rgba(6,8,12,.96); border-bottom: 1px solid var(--line); }
+  background: #06080c; border-bottom: 1px solid var(--line); }
 .cr-tab { padding: 8px 16px; border-radius: 999px; border: 1px solid transparent; background: none; color: var(--text-2);
   font: 600 14px var(--sans); cursor: pointer; transition: color .2s, background .2s, border-color .2s; }
 .cr-tab:hover { color: var(--text); background: var(--ink-2); }
@@ -835,7 +835,7 @@ details.advanced .chev { color: var(--text-2); transition: transform .2s; }
 .feed-state i { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
 .feed-state.slow i { background: #ffd66b; box-shadow: 0 0 8px #ffd66b; }
 .feed-state.paused i { background: #8592a3; box-shadow: none; }
-@media (max-width: 560px) { .cr-tabs { top: 93px; } .cr-tab { padding: 7px 12px; font-size: 13px; } .feed-state { flex-basis: 100%; margin-left: 4px; } }
+@media (max-width: 560px) { .cr-tabs { position: static; } .cr-tab { padding: 7px 12px; font-size: 13px; } .feed-state { flex-basis: 100%; margin-left: 4px; } }
 .kpis.kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 560px) {
   .kpis.kpis-3 { gap: 8px; }

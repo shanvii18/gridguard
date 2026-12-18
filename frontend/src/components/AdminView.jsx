@@ -249,7 +249,7 @@ export default function AdminView({ onResidentView }) {
       {error && <p className="error" role="alert">{error} (showing last data)</p>}
       {paused5 && !offline && (
         <div className="feed-banner" role="status">
-          <b>Live feed paused</b>{seenIso ? <> · last reading {fmtTime(seenIso)} IST, {agoMin} min ago</> : ' · no readings yet'}.
+          <b>Live feed paused</b>{seenIso ? <> · last reading {fmtTime(seenIso)} IST, {agoMin >= 60 ? `${Math.floor(agoMin / 60)} h${agoMin % 60 ? ` ${agoMin % 60} min` : ''}` : `${agoMin} min`} ago</> : ' · no readings yet'}.
           <span> Everything below shows that reading, not the present.</span>
         </div>
       )}
