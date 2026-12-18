@@ -147,14 +147,14 @@ function Hero({ data }) {
           </>
         ) : !segs.length ? (
           <>
-            <div className="ready">{next ? <>Planning your <em style={{ color: 'var(--heat)' }}>hot water…</em></> : <>When do you need <em style={{ color: 'var(--heat)' }}>hot water?</em></>}</div>
-            <p className="lede">{next ? 'GridGuard is fitting your request into the building budget. Your heating window appears here in a moment.' : `${over ? `Your last heat-up finished at ${fmtTime(planned[planned.length - 1].end)} IST. ` : ''}Pick a time just below and press Save. GridGuard decides when to switch your geyser on.`}</p>
+            <div className="ready">{next ? <>Planning your <em style={{ color: 'var(--heat)' }}>hot water…</em></> : <>No heat-up <em style={{ color: 'var(--heat)' }}>planned yet.</em></>}</div>
+            <p className="lede">{next ? 'GridGuard is fitting your request into the building budget. Your heating window appears here in a moment.' : `${over ? `Your last heat-up finished at ${fmtTime(planned[planned.length - 1].end)} IST. ` : ''}Set a ready-by time below. GridGuard decides when to switch your geyser on.`}</p>
           </>
         ) : (
           <>
             <div className="ready">
               {plan.infeasible ? 'Earliest ready at' : 'Hot water ready by'}<br />
-              <span className="t">{fmtTime(ready)}</span><span className="z">IST · {fmtDate(ready)}</span>
+              <span className="t">{fmtTime(ready)}</span><span className="z nowrap">IST · {fmtDate(ready)}</span>
             </div>
             {plan.infeasible ? (
               <p className="lede"><span className="pill warning" style={{ marginRight: 8 }}>⚠ building at capacity</span>
@@ -345,27 +345,33 @@ function Calculator({ est, tariff }) {
     <label className="field"><span className="label">{label}</span><input type="number" value={v[k]} onChange={set(k)} {...props} /></label>
   )
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <div><div className="eyebrow">Heating calculator</div><h2 style={{ marginTop: 6 }}>How long will it take?</h2></div>
+    <details className="panel advanced">
+      <summary>
+        <span><span className="eyebrow">Advanced</span><span className="adv-title">Heating calculator: how long will my geyser take?</span></span>
+        <span className="chev" aria-hidden="true">▾</span>
+      </summary>
+      <div className="panel-head" style={{ marginTop: 12 }}>
+        <p className="muted small" style={{ margin: 0 }}>Try other numbers. Your saved times are not changed.</p>
         <button className="btn link" onClick={() => setV({ tank: est.tank_l, inlet: est.inlet_c, target: est.target_c, kw: est.rated_kw, loss: est.loss_factor })}>Reset to my geyser</button>
       </div>
       <div className="calc-grid">
         {field('tank', 'Tank size (litres)', { min: 5, max: 200, step: 1 })}
-        {field('inlet', 'Cold water in (°C)', { min: 0, max: 40, step: 0.5 })}
-        {field('target', 'Hot water target (°C)', { min: 30, max: 75, step: 1 })}
+        {field('inlet', 'Cold water temperature (°C)', { min: 0, max: 40, step: 0.5 })}
+        {field('target', 'Hot water temperature (°C)', { min: 30, max: 75, step: 1 })}
         {field('kw', 'Geyser power (kW)', { min: 0.5, max: 6, step: 0.1 })}
-        {field('loss', 'Heat loss allowance (×)', { min: 1, max: 2, step: 0.05 })}
+        {field('loss', 'Extra for heat loss (1.25 = 25 % more)', { min: 1, max: 2, step: 0.05 })}
       </div>
       <div className="calc-out">
         <div className="kpi"><div className="eyebrow">Time</div><div className="v">{minutes ? minutes.toFixed(1) : '–'}<small>min</small></div></div>
         <div className="kpi"><div className="eyebrow">Energy</div><div className="v">{kwh ? kwh.toFixed(2) : '–'}<small>units</small></div><div className="s">1 unit = 1 kWh</div></div>
-        <div className="kpi"><div className="eyebrow">Cost</div><div className="v">{kwh && tariff ? `₹${(kwh * tariff).toFixed(1)}` : '–'}</div><div className="s">{tariff ? `at ₹${tariff}/kWh (assumed)` : 'no tariff set'}</div></div>
+        <div className="kpi"><div className="eyebrow">Cost</div><div className="v">{kwh && tariff ? inr(kwh * tariff) : '–'}</div><div className="s">{tariff ? `at ₹${tariff}/kWh (assumed)` : 'no tariff set'}</div></div>
       </div>
-      <p className="footnote">Change any number to see how long your geyser needs. "Heat loss allowance" covers heat that escapes while heating (1.25 = 25 % extra). Formula: t = m × 4.186 × ΔT ÷ P × loss. An estimate from physics, not a measurement.</p>
-    </section>
+      <p className="footnote">"Extra for heat loss" covers heat that escapes while heating. Formula: time = litres × 4.186 × temperature rise ÷ power × heat-loss extra. An estimate from physics, not a measurement.</p>
+    </details>
   )
 }
+
+const inr = (x) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x)
 
 function RequestForm({ onCreated, disabled, flatId }) {
   const ask = useConfirm()
