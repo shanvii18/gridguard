@@ -1250,3 +1250,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 @media (prefers-reduced-motion: reduce) { .try-arrow { transition: none; } }
 
 .btn.nowrap { white-space: nowrap; flex-shrink: 0; }
+
+.cmp-table { overflow-x: auto; min-width: 0; }
+.cmp-table .data th, .cmp-table .data td { white-space: nowrap; }
+.cmp-big { text-align: right; flex-shrink: 0; }
+.cmp-big .bignum { justify-content: flex-end; }
+@media (max-width: 560px) {
+  .cmp-head { flex-direction: column; align-items: flex-start; }
+  .cmp-big { text-align: left; }
+  .cmp-big .bignum { justify-content: flex-start; }
+}

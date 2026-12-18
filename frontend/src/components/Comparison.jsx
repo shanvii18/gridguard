@@ -1,9 +1,9 @@
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 const MODES = [
-  { key: 'unmanaged', label: 'Unmanaged' },
-  { key: 'timer', label: 'Individual timers' },
-  { key: 'gridguard', label: 'GridGuard' },
+  { key: 'unmanaged', label: 'Without GridGuard', short: 'Without' },
+  { key: 'timer', label: 'Individual timers', short: 'Timers' },
+  { key: 'gridguard', label: 'GridGuard', short: 'GridGuard' },
 ]
 
 function Tip({ active, payload }) {
@@ -25,25 +25,25 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
   if (!rows.length) {
     return (
       <section className="panel">
-        <h2>Unmanaged vs individual timers vs GridGuard</h2>
+        <h2>Without GridGuard vs individual timers vs GridGuard</h2>
         <p className="muted">No benchmark results yet. Run the 100-morning benchmark and upload it.</p>
       </section>
     )
   }
   const red = benchmark.peak_reduction_vs_unmanaged_pct
-  const g = benchmark.modes.gridguard
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 560
   return (
     <section className="panel">
-      <div className="panel-head">
+      <div className="panel-head cmp-head">
         <div>
           <div className="eyebrow">Benchmark · {benchmark.scenarios} seeded mornings · identical inputs</div>
-          <h2 style={{ marginTop: 6 }}>Unmanaged vs individual timers vs GridGuard</h2>
+          <h2 style={{ marginTop: 6 }}>Without GridGuard vs individual timers vs GridGuard</h2>
           <div className="sub">Same ready-by times, tanks, base-load and pump traces for every mode. Modelled, not measured.</div>
         </div>
         {red !== undefined && (
-          <div style={{ textAlign: 'right' }}>
-            <div className="bignum" style={{ justifyContent: 'flex-end' }}><span className="v num" style={{ fontSize: 56, color: 'var(--heat)' }}>{red}%</span></div>
-            <div className="small muted">lower average peak than unmanaged</div>
+          <div className="cmp-big">
+            <div className="bignum"><span className="v num" style={{ fontSize: 56, color: 'var(--heat)' }}>{red}%</span></div>
+            <div className="small muted">lower average peak than without GridGuard</div>
           </div>
         )}
       </div>
@@ -52,12 +52,12 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
           <ResponsiveContainer>
             <BarChart data={rows} margin={{ top: 22, right: 92, bottom: 0, left: 0 }} barCategoryGap="28%">
               <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="label" stroke="#6c7a8c" tick={{ fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
+              <XAxis dataKey={narrow ? 'short' : 'label'} stroke="#6c7a8c" tick={{ fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
               <YAxis stroke="#6c7a8c" tick={{ fontSize: 11 }} width={34} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} />
               <Tooltip content={<Tip />} cursor={{ fill: 'rgba(255,255,255,.03)' }} />
               <Bar dataKey="peak_kw_avg" radius={[4, 4, 0, 0]} maxBarSize={72} isAnimationActive={false}>
                 {rows.map((r) => <Cell key={r.key} fill={r.key === 'gridguard' ? '#e07a1f' : '#46546a'} />)}
-                <LabelList dataKey="peak_kw_avg" position="insideTop" offset={10} formatter={(v) => `${v} kW`} fill="#ffffff" fontSize={12} fontWeight={600} />
+                <LabelList dataKey="peak_kw_avg" position="insideTop" offset={10} formatter={(v) => (narrow ? `${v}` : `${v} kW`)} fill="#ffffff" fontSize={12} fontWeight={600} />
               </Bar>
               <ReferenceLine y={budgetKw} stroke="#d8f3ff" strokeWidth={1.5}
                 label={{ value: `${budgetKw} kW budget`, position: 'right', fill: '#d8f3ff', fontSize: 11, dy: 8, fontFamily: 'var(--mono)' }} />
@@ -66,26 +66,22 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <div className="kpis">
-          <div className="kpi"><div className="eyebrow">GridGuard worst peak</div><div className="v">{g.peak_kw_worst}<small>kW</small></div><div className="s">vs {benchmark.modes.unmanaged?.peak_kw_worst} kW unmanaged</div></div>
-          <div className="kpi"><div className="eyebrow">Ready on time</div><div className="v">{g.on_time_pct_avg}<small>%</small></div><div className="s">vs {benchmark.modes.unmanaged?.on_time_pct_avg}% unmanaged</div></div>
-          <div className="kpi"><div className="eyebrow">Min above budget</div><div className="v">{g.over_limit_min_avg}</div><div className="s">per morning, vs {benchmark.modes.unmanaged?.over_limit_min_avg}</div></div>
-          <div className="kpi"><div className="eyebrow">Energy</div><div className="v">{g.kwh_avg}<small>kWh</small></div><div className="s">same water heated, shifted in time</div></div>
+        <div className="cmp-table">
+          <table className="data">
+          <thead>
+            <tr><th>Mode</th><th>Avg peak</th><th>Worst peak</th><th>Min over budget</th><th>On time</th><th>Energy</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className={r.key === 'gridguard' ? 'highlight' : ''}>
+                <td>{r.label}</td><td>{r.peak_kw_avg} kW</td><td>{r.peak_kw_worst} kW</td>
+                <td>{r.over_limit_min_avg}</td><td>{r.on_time_pct_avg}%</td><td>{r.kwh_avg} kWh</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         </div>
       </div>
-      <table className="data" style={{ marginTop: 16 }}>
-        <thead>
-          <tr><th>Mode</th><th>Avg peak</th><th>Worst peak</th><th>Min above budget</th><th>On time</th><th>Energy</th></tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key} className={r.key === 'gridguard' ? 'highlight' : ''}>
-              <td>{r.label}</td><td>{r.peak_kw_avg} kW</td><td>{r.peak_kw_worst} kW</td>
-              <td>{r.over_limit_min_avg}</td><td>{r.on_time_pct_avg}%</td><td>{r.kwh_avg} kWh</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
       {tariff ? <WhyBill rows={rows} tariff={tariff} ceilingKw={ceilingKw} /> : null}
       <p className="footnote">
         Averages per morning from the simulator benchmark (modelled, not measured). GridGuard shifts <i>when</i> geysers heat, not how much
@@ -112,7 +108,7 @@ function WhyBill({ rows, tariff, ceilingKw }) {
       <div className="wb-col hot">
         <div className="eyebrow">Peak the supply must carry</div>
         <div className="wb-v">{by.gridguard?.peak_kw_worst} <small>kW</small> <span className="wb-vs">vs {worstOther} kW</span></div>
-        <p>This is what changes. On the worst simulated morning GridGuard stays under the {ceilingKw} kW supply; without coordination the building needs far more than the supply allows.</p>
+        <p>This is what changes. On the worst simulated morning GridGuard stays under the {ceilingKw} kW supply; without it the building needs far more than the supply allows.</p>
       </div>
     </div>
   )
