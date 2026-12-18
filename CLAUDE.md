@@ -40,6 +40,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | V | Video ≤ 2:55 (script below) | ⬜ | — | ⬜ | unlisted YouTube link opens signed-out |
 | W | Writeup + README | draft (`docs/writeup.md`) | — | ⬜ | submitted |
 | P1 | Predictive overload / urgent hot water / cold-wave | ✅ | ✅ | ✅ | Started Dec 18 on Shanvi's call (all P0 accepted on AWS). Urgent "Heat now" first in line, never over 68 kW · Cold wave button → longer heat-ups start earlier · "Overload risk in ~N min (heuristic)" line on admin. See D8 |
+| UI | Premium SaaS look (Shanvi's UI v2 brief + her feedback) | ✅ | ◐ | ⬜ | live on Amplify; still to see with the simulator running: pipeline lights up, building glows, Today's impact fills. See the Dec 18 17:50 handoff |
 
 **AWS working rules (Shanvi's, binding for every session):** one shared AWS account (Shanvi's, us-east-1). Each member uses **their own IAM user** in it as the CLI `default` profile (Shanvi: `shanvi`; Manas: the IAM user Shanvi created for him). If the session/keys expire, ask the person on slot to run `aws login` (or `aws configure`). Free plan only, never suggest upgrades or touch billing. **Standing approval (Shanvi, Dec 17):** routine commands need **no per-command approval**: `git pull/commit/push` (no force), tests, `sam build`/`sam deploy` (still show the changeset list in chat before executing it), read-only `aws` commands, `scripts/*.py`, and simulator runs ≤ 10 min. Just say in one line what you ran and its cost note. Still **ask first** for: anything that deletes/destroys/overwrites, anything that costs money, a brand-new AWS service, or a simulator run longer than 10 min. `.claude/settings.json` (committed) allows these commands without prompts and blocks delete/force-push. Call `aws`/`sam` by name, not by full path, so the allow rules match. Never print or commit credentials. Names start with `gridguard-`. Never delete/destroy/overwrite anything in AWS or git (no `delete-*`, no force push) without a separate explicit ask. No EC2/NAT/RDS/Bedrock or Marketplace subscriptions/provisioned capacity; DynamoDB on-demand; Lambda memory ≤ 256 MB; ≤ 50 IoT things. Don't leave the simulator running unattended (updates every 20 s ≈ 220k messages and Lambda calls a day); live runs are 10 min max unless Shanvi asks. The simulator's demo fault fast-forward (on by default) starts an injected fault 1 min short of the alert threshold; the admin UI labels it.
 
@@ -134,6 +135,7 @@ Packages (`requirements-dev.txt`): `pytest` (tests), `boto3` (AWS SDK), `awsiots
 - Full first-deploy steps: [docs/aws-keys-checklist.md](docs/aws-keys-checklist.md).
 
 ### Change log (newest first; record every new requirement here)
+- 2026-12-18 17:50 (Shanvi): no new installs. Local `.env` must have the three `VITE_*` AWS values filled (see Local config) or the local site falls back to demo data. Frontend checks per slot: `npm run lint` + `npm run build`.
 - 2026-12-18 (Shanvi, branch `ui-premium-polish`): frontend dev-only lint: `cd frontend && npm ci && npm run lint` (eslint 9 + react-hooks/react-refresh plugins, `frontend/eslint.config.js`). New `scripts/export_ui_data.py` writes `frontend/src/data/sim.json` (every simulated figure the website shows, from the model); run it after `simulator/benchmark.py`. No new Python packages.
 - 2026-12-17 night (Shanvi): no new installs. Manas now works in Shanvi's AWS account with his own IAM user (default profile). Simulator updates every 20 s; `scripts/seed_morning.py` added (boto3, already in requirements).
 - 2026-12-17 (Shanvi): no new installs. New Lambda `gridguard-dev-onboarding` (Cognito Post Confirmation trigger, 128 MB) needs a `sam deploy`. Root `package.json` is only a hosting shim for Amplify (builds `frontend/`).
@@ -196,7 +198,8 @@ backend/api/              Shanvi: API Lambda, metrics view, Bedrock report (unit
 backend/onboarding/       Cognito Post Confirmation trigger (D5 revised: auto-assign the chosen flat)
 frontend/                 Shanvi: React + Vite resident/admin UI (Amplify Hosting via amplify.yml)
 infra/                    SAM template (everything) + deployer IAM policy
-scripts/                  seed_devices.py (fleet → DynamoDB), upload_metrics.py (benchmark → DynamoDB), seed_morning.py (demo: 30 ready-by requests + one replan)
+scripts/                  seed_devices.py (fleet → DynamoDB), upload_metrics.py (benchmark → DynamoDB), seed_morning.py (demo: 30 ready-by requests + one replan),
+                          export_ui_data.py (model → frontend/src/data/sim.json for the landing page)
 docs/                     deploy checklist
 tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/python -m pytest -q)
 ```
@@ -270,7 +273,29 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
-### 2026-12-18 01:05 IST — Manas (night) → Shanvi  ← NEWEST, READ FIRST
+### 2026-12-18 17:50 IST — Shanvi (day) → Manas  ← NEWEST, READ FIRST
+**Everything is on GitHub `main` (`83c751f` or newer). One branch only: `main`. Start with `git pull`.**
+- **Accepted on AWS today:** 9 (opt-out → opt-in re-issues the plan, v9) · 4 (48 crowded requests + pump ON → infeasible flats get "Earliest ready at", e.g. F21) · **P1** (urgent Heat now, Cold wave button, overload forecast "heuristic") · **P2** (Quick warm 40 °C / Full hot 55 °C, vacation mode "Going away?"). All P0 + P1 + P2 are ✅ except 11 (Bedrock off, template works = ◐).
+- **Deployed today (stack `gridguard-dev`, UPDATE_COMPLETE, all as IAM user `shanvi`):** the 2 fixes from your night (119d60a admin load chart, ccdf5c7 opt-in reissue), P1, P2, `POST /requests/remove` (Remove button on saved times), vacation stops heating that already started, delayed flats really heat at their ETA (simulator heats `infeasible` slots; scheduler keeps an overdue request up to 8 h), routine shows its next ready time. **Shared layer now has `RetentionPolicy: Retain`:** future deploys show no "Delete" for the old layer version (old versions are kept, a few KB, free).
+- **Your files I touched (please review, don't rewrite):** `simulator/model.py` → `RunResult.heating` (which flats heat each minute, only with `keep_trace`), test in `tests/test_simulator.py`. `simulator/run_live.py` + `shared/gridguard_shared/scheduler.py` for the ETA/overdue fix and the vacation lock (tests in `tests/test_p2.py`, `tests/test_scheduler_core.py`).
+- **New UI (live on https://gridguard.amplify.app):**
+  - Landing: Shanvi's hero kept exactly (chart + glowing building with smoke + sign-in card). The building and chart now come from the model (`frontend/src/data/sim.json`, made by `scripts/export_ui_data.py` from one simulated morning; it alternates "All at once 83 kW" ↔ "GridGuard 47 kW"). Below: How it works → Product screens → Impact → Safety → For buildings (pilot-ready, roadmap "Planned", mailto placeholder `pilot@gridguard.example`) → Built on AWS → FAQ → footer. Top menu for visitors.
+  - Control room: tabs **Live / Manage / Insights**. Live = Try this in 90 seconds, building twin + power gauge (colours match the load chart), Geyser health shield, Demo tools drawer, **Under the hood** (6-node AWS pipeline that lights only from live data), load chart. Manage = Geyser health + Admin summary, Overrides & opt-outs list, Residents. Insights = Today's impact (live trace vs modelled no-coordination avg, Share button) + old benchmark chart.
+  - Benchmark: the "Modelled cost" column is gone on purpose. Bill is per kWh and every mode heats the same water (₹468–470), so it looked like a bug. Two boxes now explain it: "Energy bill per morning ₹468–470" vs "Peak the supply must carry 70.6 kW vs 100.4 kW".
+  - Also: toasts, 404/error pages, all text ≥ 12px, no sideways scroll at 360/768/1440 px. `npm run lint` must stay clean.
+- **AWS data changes today:** F07's old Mon–Fri 01:10 routine + 7 old test requests deleted (Shanvi ran the delete herself). 48 + 30 seeded test requests (expire by themselves). F12 resident account still exists. No simulator running.
+- **Open notes (report, don't change alone):** (1) in the feature-4 test the building sat at ~57 kW while some flats got an ETA: ~5–6 kW headroom unused (safety margin or scheduler gap? scheduler owner = you). (2) Playbook asks ±15 % base-load noise; `simulator/model.py` looks closer to ~3 %. (3) The in-app 404 page only shows on Amplify if unknown paths are rewritten to `index.html`. (4) Real pilot email for `VITE_PILOT_EMAIL` (Shanvi to give). (5) Whether `infra/policies/gridguard-dev-deployer.json` is attached to IAM user `manas` is not confirmed: if `sam deploy` fails with `iam:GetRole`, stop and ask Shanvi.
+- **Local dev tips:** `.env` needs `VITE_API_BASE_URL`, `VITE_COGNITO_USER_POOL_ID`, `VITE_COGNITO_CLIENT_ID` filled (public values in "Local config") or the local site shows demo data. If `npm run dev` shows a **blank white page** after files were rewritten, stop it and start again with `npm run dev -- --force` (Vite cached a half-written file; the build is fine).
+- **Manas, next (in this order):**
+  1. `git pull`, tests (expect **263 passed**), `cd frontend && npm ci && npm run lint && npm run build`.
+  2. **UI live check:** ask Shanvi first (one simulator at a time) → `simulator/run_live.py` (10 min max, background) + `scripts/seed_morning.py` → on the live site check: Under the hood shows 6/6 live, building glows, power gauge moves, Today's impact fills, Water pump ON → replan, Simulate stuck thermostat → red shield. Pass → tick **UI** AWS ✅ + Accept ✅. Confirm the simulator **stopped**.
+  3. **Video V** (≤ 2:55): shot list from the "Video" plan above with the new UI (tabs, Under the hood, health shield). Before recording: simulator + `seed_morning.py` running, LIVE badge green, guide and "Try this" skipped, no DEMO banner. Honest numbers only (modelled, not measured).
+  4. **Writeup W** (`docs/writeup.md`): add the video link, remove the DRAFT note, re-check every number against `results/summary.json`; mention the bill-vs-peak point.
+  5. Bedrock (11) only on Shanvi's explicit OK (new paid service).
+- **Tracker ticks changed today:** 9 Accept ✅ · 4 AWS ✅ + Accept ✅ · P1 Code/AWS/Accept ✅ · P2 Code/AWS/Accept ✅ · new row **UI** Code ✅, AWS ◐, Accept ⬜. Shanvi's Desktop Excel matches.
+- **Tests:** 263 pytest pass · `npm run lint` clean · `vite build` passes.
+
+### 2026-12-18 01:05 IST — Manas (night) → Shanvi
 **Everything is on GitHub `main` (one branch now). The entry below this one says "nothing deployed / nothing run on AWS": that was true only for its first hours. This entry replaces it.**
 - **Passed on AWS (live site + read-only DynamoDB/CloudWatch checks):**
   - Live run 1 (22:19–22:29 IST, `seed_morning.py` 30 requests): every cmd accepted, 20 geysers at ≈62 kW, never above 68 → **1 AWS**. Pump ON/OFF → `building_load_change` replans in seconds, load 58–59 kW → **3**. Disconnect → cached plans kept running (18 geysers, 57.5 kW); Reconnect → `resent=30` → **9 offline part**.
