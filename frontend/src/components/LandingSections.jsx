@@ -90,7 +90,7 @@ function PeakStory() {
   const ggPeak = Math.max(...gg.map((p) => p.kw))
   return (
     <figure className="peak-story" ref={fig} style={{ '--ps-k': k }}
-      aria-label={`Simulated morning: no coordination peaks at ${un[pi].kw} kW, above the ${CEILING} kW supply; GridGuard peaks at ${ggPeak} kW.`}>
+      aria-label={`Simulated morning: without GridGuard the building peaks at ${un[pi].kw} kW, above the ${CEILING} kW supply; GridGuard peaks at ${ggPeak} kW.`}>
       <svg viewBox={`0 0 ${VW} ${VH}`} aria-hidden="true">
         <defs>
           <linearGradient id="ps-gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffb347" stopOpacity=".55" /><stop offset="1" stopColor="#ff7a1a" stopOpacity="0" /></linearGradient>
@@ -117,7 +117,7 @@ function PeakStory() {
         <path className="ps-gg" d={line(gg)} pathLength="1" fill="none" stroke="#ffc46b" strokeWidth="2.4" strokeLinejoin="round" />
       </svg>
       <figcaption>
-        <span><i className="sw un" />No coordination</span>
+        <span><i className="sw un" />Without GridGuard</span>
         <span><i className="sw gg" />GridGuard · peak {ggPeak} kW</span>
         <span className="dim">One simulated morning · building load, 5-minute maximum</span>
       </figcaption>
@@ -130,14 +130,14 @@ export function ImpactSection({ chart = true }) {
   const b = BENCH
   return (
     <Sec id="impact" eyebrow="Impact · modelled" title="A smaller morning peak. Same hot water."
-      tag={`${b.mornings} simulated mornings, same inputs. Before → after: no coordination → GridGuard. Individual timers shown for reference.`} wide>
+      tag={`${b.mornings} simulated mornings, same inputs. Before → after: without GridGuard → with GridGuard. Individual timers shown for reference.`} wide>
       <div className={`impact-grid ${chart ? '' : 'solo'}`}>
         {chart && <PeakStory />}
         <div className="impact">
           <div><div className="k">Average morning peak</div><div className="vv"><span className="was">{b.peakAvg.unmanaged}</span> → <b>{b.peakAvg.gridguard}</b> kW</div><div className="r">individual timers {b.peakAvg.timer} kW</div></div>
           <div><div className="k">Worst morning</div><div className="vv"><span className="was">{b.peakWorst.unmanaged}</span> → <b>{b.peakWorst.gridguard}</b> kW</div><div className="r">individual timers {b.peakWorst.timer} kW</div></div>
           <div><div className="k">Minutes over the {BUDGET} kW budget</div><div className="vv"><span className="was">{b.overBudgetMin.unmanaged}</span> → <b>{b.overBudgetMin.gridguard}</b> per morning</div><div className="r">individual timers {b.overBudgetMin.timer}</div></div>
-          <div><div className="k">Energy per morning</div><div className="vv"><b>{b.kwh.gridguard}</b> kWh</div><div className="r">about the same as no coordination ({b.kwh.unmanaged}): same water, only the timing moves</div></div>
+          <div><div className="k">Energy per morning</div><div className="vv"><b>{b.kwh.gridguard}</b> kWh</div><div className="r">about the same as without GridGuard ({b.kwh.unmanaged}): same water, only the timing moves</div></div>
         </div>
       </div>
       <p className="footnote">Simulated, not measured. Supply ceiling {CEILING} kW (100 kVA × 0.9 × 0.8), planning budget {BUDGET} kW; base load, pump and ready-by times are model assumptions.</p>

@@ -153,8 +153,8 @@ export default function HeroLanding() {
         Power <span className="cool">within budget.</span>
       </h1>
       <p className="hl-sub">
-        Fifty geysers switching on at 7 a.m. can overload a building's supply. Residents tell GridGuard <b>when</b> they need hot
-        water; GridGuard decides <b>when each geyser heats</b>, so everyone is ready and the building stays under budget.
+        <b>You set the time. We switch on the geyser.</b><br />
+        50 flats, one power budget, nobody waits.
       </p>
 
       <div className="hl-stage">
