@@ -129,7 +129,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
         <rect x={X1 - 86} y={TOP - 34} width="50" height="26" rx="4" fill="#121a24" stroke="#2a3646" />
         <line x1={X1 - 80} y1={TOP - 8} x2={X1 - 80} y2={TOP} stroke="#2a3646" strokeWidth="2" />
         <line x1={X1 - 42} y1={TOP - 8} x2={X1 - 42} y2={TOP} stroke="#2a3646" strokeWidth="2" />
-        <text x={X1 - 61} y={TOP - 17} textAnchor="middle" fontSize="8" fill="#6c7a8c" fontFamily="var(--mono)">H₂O</text>
+        <text x={X1 - 61} y={TOP - 17} textAnchor="middle" fontSize="8" fill="#8592a3" fontFamily="var(--mono)">H₂O</text>
 
         {/* body */}
         <rect x={X0 - 6} y={TOP - 8} width={X1 - X0 + 12} height="10" rx="2" fill="#1a2330" />
@@ -151,7 +151,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           return (
             <g key={f}>
               <line x1={X0} x2={X1} y1={y} y2={y} stroke="#18202a" />
-              {!compact && <text x={X0 - 12} y={y - FLOOR_H / 2 + 4} textAnchor="end" fontSize="10" fill="#4d5b6d" fontFamily="var(--mono)">{String(f + 1).padStart(2, '0')}</text>}
+              {!compact && <text x={X0 - 12} y={y - FLOOR_H / 2 + 4} textAnchor="end" fontSize="10" fill="#8592a3" fontFamily="var(--mono)">{String(f + 1).padStart(2, '0')}</text>}
             </g>
           )
         })}
@@ -262,14 +262,14 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
               <circle r="12" fill="none" stroke={pumpKw > 0 ? '#2ec4b6' : '#3a4656'} strokeWidth="1.5" />
               <g className="tw-fan"><path d="M0 -9 L3 0 L0 9 L-3 0 Z M-9 0 L0 -3 L9 0 L0 3 Z" fill={pumpKw > 0 ? '#2ec4b6' : '#3a4656'} /></g>
             </g>
-            <text x={X1 + 60} y={GROUND - 24} fontSize="9" fill={pumpKw > 0 ? '#7fe3d8' : '#5b6878'} fontFamily="var(--mono)">PUMP</text>
-            <text x={X1 + 60} y={GROUND - 11} fontSize="10" fill={pumpKw > 0 ? '#c8fff8' : '#5b6878'} fontFamily="var(--mono)" fontWeight="600">{pumpKw > 0 ? `${pumpKw} kW` : 'OFF'}</text>
+            <text x={X1 + 60} y={GROUND - 24} fontSize="9" fill={pumpKw > 0 ? '#7fe3d8' : '#8592a3'} fontFamily="var(--mono)">PUMP</text>
+            <text x={X1 + 60} y={GROUND - 11} fontSize="10" fill={pumpKw > 0 ? '#c8fff8' : '#8592a3'} fontFamily="var(--mono)" fontWeight="600">{pumpKw > 0 ? `${pumpKw} kW` : 'OFF'}</text>
           </g>
         )}
 
         {/* ground */}
         <line x1="24" x2={X1 + 60} y1={GROUND + 1} y2={GROUND + 1} stroke="#2a3646" />
-        <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="10" fill="#4d5b6d" fontFamily="var(--mono)" letterSpacing="2">
+        <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="10" fill="#8592a3" fontFamily="var(--mono)" letterSpacing="2">
           {ambient ? 'GRIDGUARD · 50 FLATS' : `${counts.heating || 0} HEATING · ${counts.ready || 0} READY · 50 FLATS`}
         </text>
       </svg>

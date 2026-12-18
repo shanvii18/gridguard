@@ -64,8 +64,8 @@ export default function LoadChart({ trace, budgetKw, ceilingKw }) {
                 ))}
               </defs>
               <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="t" tickFormatter={fmtTime} stroke="#6c7a8c" tick={{ fontSize: 11 }} minTickGap={40} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
-              <YAxis domain={[0, 80]} ticks={[0, 20, 40, 60, 80]} stroke="#6c7a8c" tick={{ fontSize: 11 }} width={34} tickLine={false} axisLine={false} />
+              <XAxis dataKey="t" tickFormatter={fmtTime} stroke="#8592a3" tick={{ fontSize: 11 }} minTickGap={40} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
+              <YAxis domain={[0, 80]} ticks={[0, 20, 40, 60, 80]} stroke="#8592a3" tick={{ fontSize: 11 }} width={34} tickLine={false} axisLine={false} />
               <Tooltip content={<Tip />} cursor={{ stroke: '#9eabbb', strokeWidth: 1 }} />
               {SERIES.map((s) => (
                 <Area key={s.key} type="stepAfter" dataKey={s.key} stackId="1" stroke={s.color} strokeWidth={2}

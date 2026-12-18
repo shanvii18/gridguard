@@ -69,8 +69,8 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
           <ResponsiveContainer>
             <BarChart data={rows} margin={{ top: 22, right: 92, bottom: 0, left: 0 }} barCategoryGap="28%">
               <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="label" stroke="#6c7a8c" tick={{ fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
-              <YAxis stroke="#6c7a8c" tick={{ fontSize: 11 }} width={34} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} />
+              <XAxis dataKey="label" stroke="#8592a3" tick={{ fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
+              <YAxis stroke="#8592a3" tick={{ fontSize: 11 }} width={34} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} />
               <Tooltip content={<Tip />} cursor={{ fill: 'rgba(255,255,255,.03)' }} />
               <Bar dataKey="peak_kw_avg" radius={[4, 4, 0, 0]} maxBarSize={72} isAnimationActive={false}>
                 {rows.map((r) => <Cell key={r.key} fill={r.key === 'gridguard' ? '#e07a1f' : '#46546a'} />)}

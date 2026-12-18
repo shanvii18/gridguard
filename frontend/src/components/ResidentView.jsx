@@ -6,6 +6,7 @@ import { fmtDate, fmtDateTime, fmtTime, nextIstOccurrence, toUtcIso } from '../t
 import StatePill from './StatePill'
 import { Bolt, Flame } from './icons'
 import { LIVE_SECONDS } from './ActionFeed'
+import { Skeleton, StateBox } from './States'
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const DAY_LABEL = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
@@ -451,8 +452,13 @@ export default function ResidentView({ name, flatId }) {
     <ConfirmProvider flatId={flatId}>
     <main>
       {name && <div className="eyebrow">Good to see you, {name}</div>}
-      {error && <p className="error" role="alert">{error}</p>}
-      {loading && !data && <p className="muted">Loading your plan…</p>}
+      {error && !data && (
+        <StateBox title="Can't load your plan right now" onRetry={refresh}>
+          Check your internet connection. Your geyser keeps its saved plan meanwhile.
+        </StateBox>
+      )}
+      {error && data && <p className="error" role="alert">Couldn't refresh just now; showing your last plan.</p>}
+      {loading && !data && !error && <Skeleton label="Loading your plan…" />}
       {data?.alert && (
         <div className="alert-box" role="alert">
           <strong>⚠ Possible geyser fault.</strong> Your geyser used much more energy than expected while still heating

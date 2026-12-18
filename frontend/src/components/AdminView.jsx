@@ -8,6 +8,7 @@ import LoadChart from './LoadChart'
 import ResidentsPanel from './ResidentsPanel'
 import Tower, { TowerLegend, LABEL, cls as twinClass, twinCounts } from './Tower'
 import { Bolt, Flame } from './icons'
+import { Skeleton, StateBox } from './States'
 
 const PAUSE_SECONDS = 300   // no reading for 5 min → "Live feed paused" banner
 
@@ -213,8 +214,14 @@ export default function AdminView() {
     const id = setTimeout(() => setToast(null), 4500)
     return () => clearTimeout(id)
   }, [pulse])
-  if (loading && !data) return <main><p className="muted">Connecting to the building…</p></main>
-  if (!data) return <main><p className="error">{error}</p></main>
+  if (loading && !data) return <main><Skeleton label="Connecting to the building…" rows={['big', 'card', 'card']} /></main>
+  if (!data) return (
+    <main>
+      <StateBox title="Can't reach the building right now" onRetry={refresh}>
+        Check your internet connection. The building keeps running on its saved plans meanwhile.
+      </StateBox>
+    </main>
+  )
 
   const { limits, building, twin = [], open_alerts: alerts = [], load_trace: trace = [] } = data
   const latest = trace.filter((r) => r.total_kw !== null).at(-1)

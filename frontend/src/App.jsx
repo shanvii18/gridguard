@@ -22,15 +22,37 @@ function Clock() {
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
 
 /** Admin-only switch: the control room, or any flat exactly as its resident sees it (for reviews and the demo). */
+/** "7", "f7", "F07" all mean F07. Returns null if it is not F01–F50. */
+export function normFlat(v) {
+  const m = String(v).trim().toUpperCase().match(/^F?0*(\d{1,2})$/)
+  if (!m) return null
+  const n = Number(m[1])
+  return n >= 1 && n <= 50 ? `F${String(n).padStart(2, '0')}` : null
+}
+
+function FlatSearch({ flat, setFlat }) {
+  const [text, setText] = useState(flat)
+  useEffect(() => setText(flat), [flat])
+  function commit(v) { const f = normFlat(v); if (f) setFlat(f); else setText(flat) }
+  return (
+    <>
+      <input className="flat-search" list="flat-list" value={text} aria-label="Flat to view (type a number, e.g. 7)"
+        placeholder="F07" inputMode="text" autoComplete="off"
+        onChange={(e) => { setText(e.target.value); if (/^F\d\d$/i.test(e.target.value.trim())) commit(e.target.value) }}
+        onBlur={(e) => commit(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget.value) }} />
+      <datalist id="flat-list">{FLATS.map((f) => <option key={f} value={f} />)}</datalist>
+    </>
+  )
+}
+
 function ViewSwitch({ view, setView, flat, setFlat }) {
   return (
     <div className="view-switch" role="group" aria-label="Choose view" data-tour="view-switch">
       <button type="button" className="chip" aria-pressed={view === 'admin'} onClick={() => setView('admin')}>Control room</button>
       <button type="button" className="chip" aria-pressed={view === 'resident'} onClick={() => setView('resident')}>Resident view</button>
       {view === 'resident' && (
-        <select className="flat-select" value={flat} onChange={(e) => setFlat(e.target.value)} aria-label="Flat to view">
-          {FLATS.map((f) => <option key={f} value={f}>{f}</option>)}
-        </select>
+        <FlatSearch flat={flat} setFlat={setFlat} />
       )}
     </div>
   )
