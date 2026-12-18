@@ -132,6 +132,9 @@ Resources:
       ContentUri: ../shared/
       CompatibleRuntimes: [python3.11]
       CompatibleArchitectures: [arm64]
+      # Keep every old version (a few KB each, free): deploys never delete a layer version, and an old
+      # version stays available as a rollback.
+      RetentionPolicy: Retain
     Metadata:
       BuildMethod: python3.11
       BuildArchitecture: arm64
