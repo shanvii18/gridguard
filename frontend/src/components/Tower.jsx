@@ -303,9 +303,12 @@ export function TowerLegend({ twin }) {
   const short = { heating: 'Heating now', ready: 'Hot water ready', queued: 'Next slot', delayed: 'Delayed (ETA)',
     override: 'Manual override', alert: 'Suspected fault', paused: 'Paused', idle: 'Idle', opt_out: 'Opted out',
     away: 'Away' }
+  // Fewer states: the four key ones always, the rest only when a flat is actually in that state.
+  const KEY = ['heating', 'ready', 'queued', 'alert']
+  const shown = twin ? items.filter(([k]) => KEY.includes(k) || n[k]) : items
   return (
     <div className="tower-legend">
-      {items.map(([k, bg, border]) => (
+      {shown.map(([k, bg, border]) => (
         <span key={k} className={`lg ${k} ${twin && !n[k] ? 'zero' : ''}`}>
           <i style={{ background: bg, borderColor: border, boxShadow: ['heating', 'ready', 'override', 'alert'].includes(k) ? `0 0 8px ${TONE[k]}88` : 'none' }} />
           {short[k]}{twin ? <b>{n[k] || 0}</b> : null}

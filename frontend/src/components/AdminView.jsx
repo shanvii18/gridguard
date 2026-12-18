@@ -144,12 +144,15 @@ function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
       title={HINT[action]} onClick={() => go(action)}>{busy === action ? 'Sending…' : label}</button>
   )
   const live = data && (Date.now() - lastSeenMs(data)) / 1000 <= LIVE_SECONDS
+  const [open, setOpen] = useState(false)
+  const shown = open || active || !!run   // a running demo keeps the drawer open
   return (
-    <section className="kpi demo-controls" style={{ padding: 16 }} data-tour="demo">
-      <div className="panel-head" style={{ marginBottom: 12 }}>
-        <div className="eyebrow">Demo only · try what GridGuard does</div>
-        <LiveBadge data={data} offline={offline} />
-      </div>
+    <section className={`kpi demo-controls ${shown ? 'open' : ''}`} data-tour="demo">
+      <button className="drawer-head" aria-expanded={shown} aria-controls="demo-tools" onClick={() => setOpen((o) => !o)} disabled={active}>
+        <span><span className="eyebrow">Demo tools</span><span className="drawer-sub">pump · fault · internet · weather</span></span>
+        <span className="drawer-right"><LiveBadge data={data} offline={offline} /><span className="chev" aria-hidden="true">{shown ? '▴' : '▾'}</span></span>
+      </button>
+      {shown && <div id="demo-tools" className="drawer-body">
       {!live && !offline && <p className="small demo-off">The demo building isn't sending readings right now, so it can't react to these buttons yet. The badge turns green as soon as readings resume.</p>}
       <p className="tiny dim" style={{ margin: '0 0 12px' }}>These buttons act on the simulated building through AWS IoT Core, so you can watch GridGuard react.</p>
       <div style={{ display: 'grid', gap: 12 }}>
@@ -173,6 +176,7 @@ function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
       {run ? <ActionFeed run={run} onClose={() => setRun(null)} /> : (
         <p className="tiny dim" style={{ margin: '12px 0 0' }}>Press a button: each step is ticked only when live AWS data shows it happened.</p>
       )}
+      </div>}
     </section>
   )
 }
@@ -285,7 +289,7 @@ export default function AdminView() {
             <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">on their own timers</div></div>
           </div>
           <DemoControls data={data} flat={flat} setFlat={setFlat} run={run} setRun={setRun} refresh={refresh} offline={offline} />
-          <p className="footnote" style={{ margin: 0 }}>Updated {fmtDateTime(data.generated_at)} · click a window to pick a flat for the fault demo</p>
+          <p className="footnote" style={{ margin: 0 }}>Updated {fmtDateTime(data.generated_at)} · click a window to see that flat</p>
         </div>
       </section>
 
