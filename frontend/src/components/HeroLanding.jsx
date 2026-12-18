@@ -98,15 +98,69 @@ function Compare({ rows, max }) {
   )
 }
 
-function Proof({ tone, value, unit, head, rows, max }) {
+/* Proof tabs: the three benchmark results as tabs that take turns (every CYCLE_MS), with one before/after panel.
+   Tap a tab to hold it, tap it again to play. Hover or keyboard focus pauses; so does a hidden browser tab.
+   With "reduce motion" on, the turns still happen (the user asked for that), but nothing slides or grows:
+   bars and the progress line change in place. The panel is announced to screen readers only when held. */
+const CYCLE_MS = 4500
+const STEP_MS = 100
+const PROOFS = [
+  { tone: 'cold', value: `${BENCH.overSupply.gridguard}`, unit: ` / ${BENCH.mornings}`, short: 'mornings over the limit',
+    head: 'Mornings over the power limit', max: BENCH.mornings,
+    rows: [['Without GridGuard', BENCH.overSupply.unmanaged, `${BENCH.overSupply.unmanaged}`, 'before'],
+      ['With GridGuard', BENCH.overSupply.gridguard, `${BENCH.overSupply.gridguard}`, 'after']] },
+  { tone: 'heat', value: `−${Math.round(BENCH.peakCutVsUnmanagedPct)}`, unit: '%', short: 'smaller morning peak',
+    head: 'Average morning peak', max: 100,
+    rows: [['Without GridGuard', BENCH.peakAvg.unmanaged, `${BENCH.peakAvg.unmanaged} kW`, 'before'],
+      ['With GridGuard', BENCH.peakAvg.gridguard, `${BENCH.peakAvg.gridguard} kW`, 'after']] },
+  { tone: 'good', value: BENCH.onTime.gridguard.toFixed(1), unit: '%', short: 'hot water on time',
+    head: 'Hot water ready on time', max: 100,
+    rows: [['Without GridGuard', BENCH.onTime.unmanaged, `${BENCH.onTime.unmanaged.toFixed(1)} %`, 'before'],
+      ['With GridGuard', BENCH.onTime.gridguard, `${BENCH.onTime.gridguard.toFixed(1)} %`, 'after']] },
+]
+
+function ProofTabs() {
+  const [s, setS] = useState({ active: 0, p: 0 })
+  const [held, setHeld] = useState(false)
+  const [paused, setPaused] = useState(false)   // pointer over it, or keyboard focus inside
+  useEffect(() => {
+    if (held || paused) return undefined
+    const id = setInterval(() => {
+      if (document.hidden) return
+      setS((cur) => {
+        const p = cur.p + (100 * STEP_MS) / CYCLE_MS
+        return p >= 100 ? { active: (cur.active + 1) % PROOFS.length, p: 0 } : { ...cur, p }
+      })
+    }, STEP_MS)
+    return () => clearInterval(id)
+  }, [held, paused])
+  const pick = (i) => {
+    if (i === s.active && held) { setHeld(false); setS({ active: i, p: 0 }) }
+    else { setHeld(true); setS({ active: i, p: 100 }) }
+  }
+  const cur = PROOFS[s.active]
   return (
-    <article className={`hproof ${tone}`}>
-      <div className="hp-top">
-        <div className="hp-v">{value}<small>{unit}</small></div>
-        <div className="hp-h">{head}</div>
+    <div className="ptabs" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      <div className="ptabs-row" role="group" aria-label="Benchmark results">
+        {PROOFS.map((d, i) => {
+          const on = i === s.active
+          return (
+            <button key={d.tone} type="button" className={`ptab ${d.tone} ${on ? 'on' : ''}`} aria-pressed={on}
+              aria-controls="ptab-panel" onClick={() => pick(i)}>
+              <span className="ptab-v">{d.value}<small>{d.unit}</small></span>
+              <span className="ptab-l">{d.short}</span>
+              <span className="ptab-line" aria-hidden="true" style={{ width: `${on ? (held ? 100 : s.p) : 0}%` }} />
+            </button>
+          )
+        })}
       </div>
-      <Compare rows={rows} max={max} />
-    </article>
+      <div id="ptab-panel" className={`ptab-panel ${cur.tone}`} aria-live={held ? 'polite' : 'off'} key={s.active}>
+        <div className="ptab-h">{cur.head}</div>
+        <Compare rows={cur.rows} max={cur.max} />
+      </div>
+      <div className="ptab-hint">{held ? 'Held · tap it again to play' : 'Tap a number to hold it'}</div>
+    </div>
   )
 }
 
@@ -191,17 +245,7 @@ export default function HeroLanding() {
       </div>
 
       <div className="hl-proofs-head">What changed, morning after morning</div>
-      <div className="hl-proofs">
-        <Proof tone="cold" value={BENCH.overSupply.gridguard} unit={` / ${BENCH.mornings}`} head="mornings over the power limit" max={BENCH.mornings}
-          rows={[['Without GridGuard', BENCH.overSupply.unmanaged, `${BENCH.overSupply.unmanaged}`, 'before'],
-            ['With GridGuard', BENCH.overSupply.gridguard, `${BENCH.overSupply.gridguard}`, 'after']]} />
-        <Proof tone="heat" value={`−${Math.round(BENCH.peakCutVsUnmanagedPct)}`} unit="%" head="smaller morning peak" max={100}
-          rows={[['Without GridGuard', BENCH.peakAvg.unmanaged, `${BENCH.peakAvg.unmanaged} kW`, 'before'],
-            ['With GridGuard', BENCH.peakAvg.gridguard, `${BENCH.peakAvg.gridguard} kW`, 'after']]} />
-        <Proof tone="good" value={BENCH.onTime.gridguard.toFixed(1)} unit="%" head="hot water ready on time" max={100}
-          rows={[['Without GridGuard', BENCH.onTime.unmanaged, `${BENCH.onTime.unmanaged.toFixed(1)} %`, 'before'],
-            ['With GridGuard', BENCH.onTime.gridguard, `${BENCH.onTime.gridguard.toFixed(1)} %`, 'after']]} />
-      </div>
+      <ProofTabs />
       <p className="hl-foot">Tested on {BENCH.mornings} simulated mornings · not measured</p>
     </section>
   )
