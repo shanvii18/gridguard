@@ -225,19 +225,34 @@ export function ImpactSection({ chart = true }) {
   )
 }
 
+/* Line icons for the safety rules (our own drawings, stroke = currentColor). */
+const SAFE_IC = {
+  offline: 'M2 8.5a15 15 0 0 1 4.5-2.8M10 5.2A15 15 0 0 1 22 8.5M5 12a10 10 0 0 1 3-1.8M14 10.4a10 10 0 0 1 5 1.6M8.5 15.5a5 5 0 0 1 6 0M12 19h.01M3 3l18 18',
+  limit: 'M13 2L4 14h7l-1 8 9-12h-7l1-8z',
+  choice: 'M7 7h10a5 5 0 0 1 0 10H7A5 5 0 0 1 7 7zM16 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z',
+  privacy: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 15v2',
+  alert: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16zM10 20.5a2 2 0 0 0 4 0',
+  ai: 'M12 3v4M12 17v4M3 12h4M17 12h4M7.5 7.5l2 2M14.5 14.5l2 2M16.5 7.5l-2 2M9.5 14.5l-2 2',
+}
+
 const SAFE = [
-  ['Works offline', 'Internet down? Each geyser follows its saved plan, within a safe local limit.'],
-  ['Heat now, within limits', 'A resident can jump the queue, but never past the building budget.'],
-  ['Your choice', 'One switch hands the geyser back to its own timer.'],
-  ['Your data stays private', 'Residents see only their own flat. Passwords are held by Amazon Cognito.'],
-  ['Alerts, not switch-offs', 'A physics check flags a stuck thermostat. GridGuard never turns a geyser off by itself.'],
-  ['AI never controls geysers', 'The manager summary only repeats numbers that were already checked.'],
+  ['offline', 'Works offline', 'Internet down? Each geyser follows its saved plan, within a safe local limit.'],
+  ['limit', 'Heat now, within limits', 'A resident can jump the queue, but never past the building budget.'],
+  ['choice', 'Your choice', 'One switch hands the geyser back to its own timer.'],
+  ['privacy', 'Your data stays private', 'Residents see only their own flat. Passwords are held by Amazon Cognito.'],
+  ['alert', 'Alerts, not switch-offs', 'A physics check flags a stuck thermostat. GridGuard never turns a geyser off by itself.'],
+  ['ai', 'AI never controls geysers', 'The manager summary only repeats numbers that were already checked.'],
 ]
 
 export function SafetySection() {
   return (
     <Sec id="safety" eyebrow="Safety" title="Built so a bad moment stays small." tag="Six rules GridGuard always keeps.">
-      <div className="safe">{SAFE.map(([t, d]) => <div key={t}><h3>{t}</h3><p>{d}</p></div>)}</div>
+      <div className="safe">{SAFE.map(([k, t, d]) => (
+        <div key={k} className="safe-item">
+          <span className="safe-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SAFE_IC[k]} /></svg></span>
+          <div><h3>{t}</h3><p>{d}</p></div>
+        </div>
+      ))}</div>
     </Sec>
   )
 }

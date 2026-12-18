@@ -1198,3 +1198,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   .waf-n b { font-size: 32px; }
   .waf-n span { font-size: 12px; max-width: none; }
 }
+
+/* Safety: a small line icon beside each rule */
+.safe-item { display: flex; gap: 14px; align-items: flex-start; }
+.safe-item > div { min-width: 0; }
+.safe-ic { flex: none; width: 40px; height: 40px; border-radius: 11px; background: #15120c; border: 1px solid #4a3818; color: var(--heat); display: flex; align-items: center; justify-content: center; }
+.safe-ic svg { width: 20px; height: 20px; }
+@media (max-width: 560px) {
+  .safe-item { gap: 12px; }
+  .safe-ic { width: 36px; height: 36px; border-radius: 10px; }
+  .safe-ic svg { width: 18px; height: 18px; }
+}
