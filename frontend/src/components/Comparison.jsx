@@ -30,47 +30,30 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
       </section>
     )
   }
-  const redT = benchmark.peak_reduction_vs_timer_pct          // headline: vs individual timers (both are "managed")
-  const g = benchmark.modes.gridguard, t = benchmark.modes.timer, u = benchmark.modes.unmanaged
-  // Every figure below comes from the uploaded benchmark rows; nothing is computed here.
-  const wins = t ? [
-    ['Average peak', t.peak_kw_avg, g.peak_kw_avg, 'kW'],
-    ['Worst morning', t.peak_kw_worst, g.peak_kw_worst, 'kW'],
-    ['Minutes above budget', t.over_limit_min_avg, g.over_limit_min_avg, 'min / morning'],
-  ] : []
+  const red = benchmark.peak_reduction_vs_unmanaged_pct
+  const g = benchmark.modes.gridguard
   return (
     <section className="panel">
       <div className="panel-head">
         <div>
-          <div className="eyebrow">Same mornings, different strategies (modelled) · {benchmark.scenarios} simulated mornings</div>
-          <h2 style={{ marginTop: 6 }}>GridGuard vs individual timers <span className="muted" style={{ fontWeight: 400 }}>(and no coordination)</span></h2>
+          <div className="eyebrow">Benchmark · {benchmark.scenarios} seeded mornings · identical inputs</div>
+          <h2 style={{ marginTop: 6 }}>Unmanaged vs individual timers vs GridGuard</h2>
           <div className="sub">Same ready-by times, tanks, base-load and pump traces for every mode. Modelled, not measured.</div>
         </div>
-        {redT !== undefined && (
+        {red !== undefined && (
           <div style={{ textAlign: 'right' }}>
-            <div className="bignum" style={{ justifyContent: 'flex-end' }}><span className="v num" style={{ fontSize: 56, color: 'var(--heat)' }}>{redT}%</span></div>
-            <div className="small muted">lower average peak than individual timers</div>
+            <div className="bignum" style={{ justifyContent: 'flex-end' }}><span className="v num" style={{ fontSize: 56, color: 'var(--heat)' }}>{red}%</span></div>
+            <div className="small muted">lower average peak than unmanaged</div>
           </div>
         )}
       </div>
-      {wins.length > 0 && (
-        <div className="vs-row" aria-label="GridGuard compared with individual timers">
-          {wins.map(([k, before, after, unit]) => (
-            <div key={k} className="vs">
-              <div className="eyebrow">{k}</div>
-              <div className="vs-nums"><span className="before num">{before}</span><span className="arrow" aria-hidden="true">→</span><span className="after num">{after}</span><span className="unit">{unit}</span></div>
-              <div className="tiny dim">individual timers → GridGuard</div>
-            </div>
-          ))}
-        </div>
-      )}
       <div className="grid-2" style={{ alignItems: 'center' }}>
         <div style={{ height: 250 }} role="img" aria-label={rows.map((r) => `${r.label} average peak ${r.peak_kw_avg} kW`).join('; ')}>
           <ResponsiveContainer>
             <BarChart data={rows} margin={{ top: 22, right: 92, bottom: 0, left: 0 }} barCategoryGap="28%">
               <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="label" stroke="#8592a3" tick={{ fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
-              <YAxis stroke="#8592a3" tick={{ fontSize: 11 }} width={34} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} />
+              <XAxis dataKey="label" stroke="#6c7a8c" tick={{ fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
+              <YAxis stroke="#6c7a8c" tick={{ fontSize: 11 }} width={34} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} />
               <Tooltip content={<Tip />} cursor={{ fill: 'rgba(255,255,255,.03)' }} />
               <Bar dataKey="peak_kw_avg" radius={[4, 4, 0, 0]} maxBarSize={72} isAnimationActive={false}>
                 {rows.map((r) => <Cell key={r.key} fill={r.key === 'gridguard' ? '#e07a1f' : '#46546a'} />)}
@@ -84,29 +67,53 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
           </ResponsiveContainer>
         </div>
         <div className="kpis">
-          <div className="kpi"><div className="eyebrow">Hot water on time</div><div className="v">{g.on_time_pct_avg}<small>%</small></div><div className="s">same as individual timers ({t?.on_time_pct_avg}%); unmanaged {u?.on_time_pct_avg}%. GridGuard keeps comfort while cutting the peak.</div></div>
-          <div className="kpi"><div className="eyebrow">Energy</div><div className="v">{g.kwh_avg}<small>kWh</small></div><div className="s">about the same in every mode: the same water is heated, only the timing moves</div></div>
+          <div className="kpi"><div className="eyebrow">GridGuard worst peak</div><div className="v">{g.peak_kw_worst}<small>kW</small></div><div className="s">vs {benchmark.modes.unmanaged?.peak_kw_worst} kW unmanaged</div></div>
+          <div className="kpi"><div className="eyebrow">Ready on time</div><div className="v">{g.on_time_pct_avg}<small>%</small></div><div className="s">vs {benchmark.modes.unmanaged?.on_time_pct_avg}% unmanaged</div></div>
+          <div className="kpi"><div className="eyebrow">Min above budget</div><div className="v">{g.over_limit_min_avg}</div><div className="s">per morning, vs {benchmark.modes.unmanaged?.over_limit_min_avg}</div></div>
+          <div className="kpi"><div className="eyebrow">Energy</div><div className="v">{g.kwh_avg}<small>kWh</small></div><div className="s">same water heated, shifted in time</div></div>
         </div>
       </div>
       <table className="data" style={{ marginTop: 16 }}>
         <thead>
-          <tr><th>Mode</th><th>Avg peak</th><th>Worst peak</th><th>Min above budget</th><th>On time</th><th>Energy</th>{tariff ? <th>Modelled cost</th> : null}</tr>
+          <tr><th>Mode</th><th>Avg peak</th><th>Worst peak</th><th>Min above budget</th><th>On time</th><th>Energy</th></tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.key} className={r.key === 'gridguard' ? 'highlight' : ''}>
               <td>{r.label}</td><td>{r.peak_kw_avg} kW</td><td>{r.peak_kw_worst} kW</td>
               <td>{r.over_limit_min_avg}</td><td>{r.on_time_pct_avg}%</td><td>{r.kwh_avg} kWh</td>
-              {tariff ? <td>₹{Math.round(r.kwh_avg * tariff)}</td> : null}
             </tr>
           ))}
         </tbody>
       </table>
+      {tariff ? <WhyBill rows={rows} tariff={tariff} ceilingKw={ceilingKw} /> : null}
       <p className="footnote">
-        Averages per morning from 100 simulated mornings (modelled, not measured). Energy and cost are similar across modes because GridGuard
-        shifts <i>when</i> geysers heat, not how much water is heated; the gain is the peak the building's supply has to carry.
-        {tariff ? ` Cost uses a scenario tariff of ₹${tariff}/kWh (assumption, not a bill).` : ''}
+        Averages per morning from the simulator benchmark (modelled, not measured). GridGuard shifts <i>when</i> geysers heat, not how much
+        water is heated, so the energy is the same; the gain is the peak the building's supply has to carry.
       </p>
     </section>
+  )
+}
+
+/* Why the bill barely moves: the electricity bill is per unit (kWh), and every strategy heats the same water.
+   What changes is the peak (kW) the building's supply must carry. */
+function WhyBill({ rows, tariff, ceilingKw }) {
+  const cost = rows.map((r) => r.kwh_avg * tariff)
+  const lo = Math.round(Math.min(...cost)), hi = Math.round(Math.max(...cost))
+  const by = Object.fromEntries(rows.map((r) => [r.key, r]))
+  const worstOther = Math.max(...rows.filter((r) => r.key !== 'gridguard').map((r) => r.peak_kw_worst))
+  return (
+    <div className="why-bill">
+      <div className="wb-col">
+        <div className="eyebrow">Energy bill per morning</div>
+        <div className="wb-v">₹{lo === hi ? lo : `${lo}–${hi}`}</div>
+        <p>About the same in every mode: the bill counts <b>units (kWh)</b>, and the same water gets heated. Tariff ₹{tariff}/kWh is an assumption.</p>
+      </div>
+      <div className="wb-col hot">
+        <div className="eyebrow">Peak the supply must carry</div>
+        <div className="wb-v">{by.gridguard?.peak_kw_worst} <small>kW</small> <span className="wb-vs">vs {worstOther} kW</span></div>
+        <p>This is what changes. On the worst simulated morning GridGuard stays under the {ceilingKw} kW supply; without coordination the building needs far more, so it trips.</p>
+      </div>
+    </div>
   )
 }

@@ -13,6 +13,8 @@ import PowerRing from './PowerRing'
 import UnderTheHood from './UnderTheHood'
 import TryThis from './TryThis'
 import TodayImpact from './TodayImpact'
+import HealthMark from './HealthMark'
+import OverrideList from './OverrideList'
 
 const TABS = [['live', 'Live'], ['manage', 'Manage'], ['insights', 'Insights']]
 const PAUSE_SECONDS = 300   // no reading for 5 min → "Live feed paused" banner
@@ -24,7 +26,7 @@ function Alerts({ alerts }) {
     <section className="panel">
       <div className="panel-head">
         <div><div className="eyebrow">Fault detection</div><h2 style={{ marginTop: 6 }}>Geyser health</h2></div>
-        {alerts.length ? <span className="pill critical">⚠ {alerts.length} open</span> : <span className="pill good">✓ all healthy</span>}
+        <span className="hm-wrap"><HealthMark alerts={alerts.length} /><b>{alerts.length ? `${alerts.length} open` : 'All healthy'}</b></span>
       </div>
       {alerts.length === 0 ? (
         <p className="muted small">A physics check flags a geyser that keeps drawing full power long after its tank should be hot (1.3 × the modelled energy).</p>
@@ -296,7 +298,7 @@ export default function AdminView({ onResidentView }) {
             </div>
             <div className="kpis kpis-3">
               <div className="kpi"><div className="eyebrow"><Flame style={{ width: 12, verticalAlign: -1 }} /> Heating</div><div className="v">{heating}<small>/ {twin.length}</small></div><div className="s">{queued} next slot · {paused} paused</div></div>
-              <div className={`kpi ${alerts.length ? 'alerting' : ''}`}><div className="eyebrow">Fault alerts</div><div className="v">{alerts.length}</div><div className="s">{alerts.length ? alerts.map((a) => a.flat_id).join(', ') : 'all clear'}</div></div>
+              <div className={`kpi kpi-health ${alerts.length ? 'alerting' : ''}`}><div className="eyebrow">Geyser health</div><div className="v kh"><HealthMark alerts={alerts.length} size={34} />{alerts.length ? alerts.length : 'OK'}</div><div className="s">{alerts.length ? `fault: ${alerts.map((a) => a.flat_id).join(', ')}` : 'all 50 healthy'}</div></div>
               <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">on their own timers</div></div>
             </div>
             <DemoControls data={data} flat={flat} setFlat={setFlat} run={run} setRun={setRun} refresh={refresh} offline={offline} open={demoOpen} setOpen={setDemoOpen} />
@@ -308,16 +310,15 @@ export default function AdminView({ onResidentView }) {
       </>}
 
       {tab === 'manage' && (
-        <div className="grid-2">
-          <Alerts alerts={alerts} />
-          <ResidentsPanel />
+        <div className="manage-grid">
+          <div className="stack"><Alerts alerts={alerts} /><Report /></div>
+          <div className="stack"><OverrideList twin={twin} /><ResidentsPanel /></div>
         </div>
       )}
 
       {tab === 'insights' && <>
         <TodayImpact trace={trace} budget={limits.planning_budget_kw} ceiling={limits.ceiling_kw} />
         <div data-tour="comparison"><Comparison benchmark={data.benchmark} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} tariff={limits.tariff_inr_per_kwh} /></div>
-        <Report />
       </>}
       <p className="footnote">Simulated building of 50 flats with virtual geysers. Building figures are planning assumptions, not measured site data.</p>
     </main>

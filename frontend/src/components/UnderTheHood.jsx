@@ -1,62 +1,55 @@
-import { useState } from 'react'
 import { fmtTime } from '../time'
 import { lastSeenMs, LIVE_SECONDS } from './ActionFeed'
-import { BuiltOnAws } from './LandingSections'
+import { AwsIcon } from './icons'
 
 /*
-  "Under the hood": the AWS path behind the control room. A stage is ticked only when the data this page
-  just received proves it (a fresh reading, a plan version that moved, this response itself). Otherwise it
-  says what it is waiting for. During a cloud outage it shows the fail-safe instead.
+  "Under the hood": the AWS path behind the control room as one live pipeline. A node lights up only when
+  the data this page just received proves it (a fresh reading, a recent re-plan, plans held by geysers,
+  this response itself). Energy flows along the links only while the building is live. Details sit in
+  each node's tooltip so the card stays short.
 */
 
 const secs = (ms) => Math.max(0, Math.round((Date.now() - ms) / 1000))
 
 export default function UnderTheHood({ data, lastReplanAt, offline }) {
-  const [open, setOpen] = useState(false)
   const seen = lastSeenMs(data)
   const age = seen ? secs(seen) : null
   const live = age != null && age <= LIVE_SECONDS
   const planned = (data?.twin || []).filter((t) => t.plan_version > 0).length
   const replanAge = lastReplanAt ? secs(lastReplanAt) : null
-  const stages = [
-    { svc: 'AWS IoT Core', what: '50 virtual geysers and the building meter publish readings', ok: live,
-      ev: live ? `last message ${age} s ago` : seen ? `last message ${fmtTime(new Date(seen).toISOString())} IST` : 'no messages yet' },
-    { svc: 'AWS Lambda (ingest) → Amazon DynamoDB', what: 'each reading is checked (fault rule) and stored', ok: live,
-      ev: live ? 'reading stored and read back for this page' : 'waiting for a fresh reading' },
-    { svc: 'Amazon EventBridge → AWS Lambda (scheduler)', what: 're-plans every 5 minutes, and at once when load jumps', ok: replanAge != null && replanAge < 400,
-      ev: replanAge != null ? `re-plan seen ${replanAge} s ago` : 'waiting for the next re-plan (every 5 min)' },
-    { svc: 'AWS IoT Core → geysers', what: 'each geyser receives and caches its plan', ok: live && planned > 0,
-      ev: planned ? `${planned} flats hold a plan` : 'no plans yet' },
-    { svc: 'Amazon API Gateway + Amazon Cognito', what: 'this page, signed in as building admin', ok: !!data,
-      ev: data ? `updated ${fmtTime(data.generated_at)} IST` : 'connecting' },
+  const nodes = [
+    { k: 'iot', name: 'IoT Core', ok: live, stat: live ? `${age}s ago` : 'no signal',
+      tip: `50 virtual geysers + building meter publish readings. ${seen ? `Last message ${fmtTime(new Date(seen).toISOString())} IST.` : ''}` },
+    { k: 'lambda', name: 'Lambda', ok: live, stat: live ? 'checked' : 'idle', tip: 'Ingest Lambda checks each reading (fault rule) and stores it.' },
+    { k: 'db', name: 'DynamoDB', ok: live, stat: live ? 'stored' : 'idle', tip: 'Readings, plans and alerts are stored and read back for this page.' },
+    { k: 'clock', name: 'EventBridge', ok: replanAge != null && replanAge < 400, stat: replanAge != null ? `re-plan ${replanAge}s` : 'every 5 min',
+      tip: 'Wakes the scheduler Lambda every 5 minutes, and at once when the load jumps.' },
+    { k: 'iot', name: 'Geysers', ok: live && planned > 0, stat: planned ? `${planned} plans` : 'no plans', tip: 'Each geyser receives its plan over IoT Core and caches it.' },
+    { k: 'key', name: 'API + Cognito', ok: !!data, stat: data ? 'signed in' : 'connecting', tip: `This page, signed in as building admin.${data ? ` Updated ${fmtTime(data.generated_at)} IST.` : ''}` },
   ]
-  const n = stages.filter((s) => s.ok).length
+  const n = nodes.filter((x) => x.ok).length
+  const state = offline ? 'off' : live ? 'live' : 'idle'
   return (
-    <section className={`panel uth ${open ? 'open' : ''}`}>
-      <button className="drawer-head" aria-expanded={open} aria-controls="uth-body" onClick={() => setOpen((o) => !o)}>
-        <span><span className="eyebrow">Under the hood</span><span className="drawer-sub">which AWS service is doing what, proven by live data</span></span>
-        <span className="drawer-right">
-          <span className={`uth-count ${offline ? 'off' : n === stages.length ? 'all' : ''}`}>{offline ? 'cloud offline' : `${n}/${stages.length} confirmed`}</span>
-          <span className="chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
+    <section className={`panel uth2 ${state}`} aria-label="Under the hood: AWS pipeline">
+      <div className="uth2-head">
+        <span className="eyebrow">Under the hood · AWS</span>
+        <span className={`uth-count ${offline ? 'off' : n === nodes.length ? 'all' : ''}`}>
+          {offline ? 'cloud offline · fail-safe on' : `${n}/${nodes.length} live`}
         </span>
-      </button>
-      {open && (
-        <div id="uth-body" className="drawer-body">
-          {offline && (
-            <div className="uth-failsafe" role="status"><b>Cloud offline · fail-safe active.</b> Each geyser follows the plan it already saved, under a conservative local limit. Nothing new reaches AWS until the link is back.</div>
-          )}
-          <ol className="uth-flow">
-            {stages.map((s, i) => (
-              <li key={s.svc} className={offline && i < 4 ? 'off' : s.ok ? 'ok' : 'wait'}>
-                <span className="uth-dot" aria-hidden="true">{offline && i < 4 ? '×' : s.ok ? '✓' : ''}</span>
-                <div><b>{s.svc}</b><span>{s.what}</span><em>{offline && i < 4 ? 'paused while the cloud is offline' : s.ev}</em></div>
-              </li>
-            ))}
-          </ol>
-          <p className="tiny dim" style={{ margin: '10px 0 14px' }}>Press a demo button to follow one action step by step; each step ticks only when AWS data shows it happened.</p>
-          <BuiltOnAws compact />
-        </div>
-      )}
+      </div>
+      <ol className="uth2-flow">
+        {nodes.map((x, i) => {
+          const s = offline && i < 5 ? 'off' : x.ok ? 'ok' : 'wait'
+          return (
+            <li key={x.name} className={s} title={x.tip}>
+              {i > 0 && <span className={`uth2-link ${nodes[i - 1].ok && x.ok && !offline ? 'flow' : ''}`} aria-hidden="true" />}
+              <span className="uth2-node"><AwsIcon k={x.k} /></span>
+              <b>{x.name}</b>
+              <em>{s === 'off' ? 'cached plan' : x.stat}</em>
+            </li>
+          )
+        })}
+      </ol>
     </section>
   )
 }
