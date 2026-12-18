@@ -112,7 +112,7 @@ function WhyBill({ rows, tariff, ceilingKw }) {
       <div className="wb-col hot">
         <div className="eyebrow">Peak the supply must carry</div>
         <div className="wb-v">{by.gridguard?.peak_kw_worst} <small>kW</small> <span className="wb-vs">vs {worstOther} kW</span></div>
-        <p>This is what changes. On the worst simulated morning GridGuard stays under the {ceilingKw} kW supply; without coordination the building needs far more, so it trips.</p>
+        <p>This is what changes. On the worst simulated morning GridGuard stays under the {ceilingKw} kW supply; without coordination the building needs far more than the supply allows.</p>
       </div>
     </div>
   )

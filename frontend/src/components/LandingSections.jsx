@@ -27,9 +27,10 @@ export function ProductSection() {
       tag="The manager sees all 50 geysers against the power budget. Each resident sees only their own plan.">
       <div className="devices">
         <figure className="laptop">
-          <div className="lid"><img src="/shots/control-room.jpg" alt="GridGuard control room: the 50-flat building, the live power gauge and demo tools" loading="lazy" /></div>
+          <a className="lid" href="/shots/control-room.jpg" target="_blank" rel="noreferrer" aria-label="Open the control room screenshot full size">
+            <img src="/shots/control-room.jpg" alt="GridGuard control room: the 50-flat building, the live power gauge and demo tools" loading="lazy" /></a>
           <div className="base" aria-hidden="true" />
-          <figcaption>Control room · building manager</figcaption>
+          <figcaption>Control room · building manager <span className="tap-hint">· tap to enlarge</span></figcaption>
         </figure>
         <figure className="phone">
           <div className="notch" aria-hidden="true" />
@@ -110,7 +111,7 @@ function PeakStory() {
         <path className="ps-un" d={line(un)} pathLength="1" fill="none" stroke="#ff6b78" strokeWidth="2" strokeLinejoin="round" />
         <circle cx={x(pi)} cy={y(un[pi].kw)} r="5" fill="#ff4d5e" />
         <circle className="ps-ring" cx={x(pi)} cy={y(un[pi].kw)} r="5" fill="none" stroke="#ff4d5e" strokeWidth="2" />
-        <text x={x(pi) + 10} y={y(un[pi].kw) + 4} className="ps-lab crit strong">{un[pi].kw} kW · trips</text>
+        <text x={x(pi) + 10} y={y(un[pi].kw) + 4} className="ps-lab crit strong">{un[pi].kw} kW · over the supply</text>
         <path d={area(gg)} fill="url(#ps-gg)" />
         <path d={line(gg)} pathLength="1" fill="none" stroke="#ffad3b" strokeWidth="6" filter="url(#ps-glow)" className="ps-gg-glow" />
         <path className="ps-gg" d={line(gg)} pathLength="1" fill="none" stroke="#ffc46b" strokeWidth="2.4" strokeLinejoin="round" />
@@ -118,7 +119,7 @@ function PeakStory() {
       <figcaption>
         <span><i className="sw un" />No coordination</span>
         <span><i className="sw gg" />GridGuard · peak {ggPeak} kW</span>
-        <span className="dim">Simulated morning {SHOWCASE.scenario_id} · building load, 5-minute maximum</span>
+        <span className="dim">One simulated morning · building load, 5-minute maximum</span>
       </figcaption>
     </figure>
   )
@@ -129,14 +130,14 @@ export function ImpactSection({ chart = true }) {
   const b = BENCH
   return (
     <Sec id="impact" eyebrow="Impact · modelled" title="A smaller morning peak. Same hot water."
-      tag={`${b.mornings} simulated mornings, identical inputs. GridGuard compared with individual timers; no coordination shown for reference.`} wide>
+      tag={`${b.mornings} simulated mornings, same inputs. Before → after: no coordination → GridGuard. Individual timers shown for reference.`} wide>
       <div className={`impact-grid ${chart ? '' : 'solo'}`}>
         {chart && <PeakStory />}
         <div className="impact">
-          <div><div className="k">Average morning peak</div><div className="vv"><s>{b.peakAvg.timer}</s> → <b>{b.peakAvg.gridguard}</b> kW</div><div className="r">no coordination {b.peakAvg.unmanaged} kW</div></div>
-          <div><div className="k">Worst morning</div><div className="vv"><s>{b.peakWorst.timer}</s> → <b>{b.peakWorst.gridguard}</b> kW</div><div className="r">no coordination {b.peakWorst.unmanaged} kW</div></div>
-          <div><div className="k">Minutes over the {BUDGET} kW budget</div><div className="vv"><s>{b.overBudgetMin.timer}</s> → <b>{b.overBudgetMin.gridguard}</b> per morning</div><div className="r">no coordination {b.overBudgetMin.unmanaged}</div></div>
-          <div><div className="k">Energy per morning</div><div className="vv"><b>{b.kwh.gridguard}</b> kWh</div><div className="r">about the same as timers ({b.kwh.timer}): only the timing moves</div></div>
+          <div><div className="k">Average morning peak</div><div className="vv"><span className="was">{b.peakAvg.unmanaged}</span> → <b>{b.peakAvg.gridguard}</b> kW</div><div className="r">individual timers {b.peakAvg.timer} kW</div></div>
+          <div><div className="k">Worst morning</div><div className="vv"><span className="was">{b.peakWorst.unmanaged}</span> → <b>{b.peakWorst.gridguard}</b> kW</div><div className="r">individual timers {b.peakWorst.timer} kW</div></div>
+          <div><div className="k">Minutes over the {BUDGET} kW budget</div><div className="vv"><span className="was">{b.overBudgetMin.unmanaged}</span> → <b>{b.overBudgetMin.gridguard}</b> per morning</div><div className="r">individual timers {b.overBudgetMin.timer}</div></div>
+          <div><div className="k">Energy per morning</div><div className="vv"><b>{b.kwh.gridguard}</b> kWh</div><div className="r">about the same as no coordination ({b.kwh.unmanaged}): same water, only the timing moves</div></div>
         </div>
       </div>
       <p className="footnote">Simulated, not measured. Supply ceiling {CEILING} kW (100 kVA × 0.9 × 0.8), planning budget {BUDGET} kW; base load, pump and ready-by times are model assumptions.</p>
@@ -145,17 +146,17 @@ export function ImpactSection({ chart = true }) {
 }
 
 const SAFE = [
-  ['Fail-safe', 'If the internet drops, each geyser keeps its saved plan under a conservative local limit. Old commands are rejected on reconnect.'],
-  ['Manual override', '"Heat now" puts a resident first in line, but only inside spare power. It never pushes the building over budget.'],
-  ['Opt-in', 'Residents choose GridGuard and can hand the geyser back to its own timer with one switch.'],
-  ['Aggregate-only data', 'A resident sees only their own flat. The building view is for the manager. Passwords are held by Amazon Cognito, readable by no one.'],
-  ['Advisory alerts', 'A physics check flags a suspected stuck thermostat. GridGuard never switches a geyser off on its own.'],
-  ['AI never controls geysers', 'The optional manager summary only restates numbers that were computed and checked first.'],
+  ['Works offline', 'Internet down? Each geyser follows its saved plan, within a safe local limit.'],
+  ['Heat now, within limits', 'A resident can jump the queue, but never past the building budget.'],
+  ['Your choice', 'One switch hands the geyser back to its own timer.'],
+  ['Your data stays private', 'Residents see only their own flat. Passwords are held by Amazon Cognito.'],
+  ['Alerts, not switch-offs', 'A physics check flags a stuck thermostat. GridGuard never turns a geyser off by itself.'],
+  ['AI never controls geysers', 'The manager summary only repeats numbers that were already checked.'],
 ]
 
 export function SafetySection() {
   return (
-    <Sec id="safety" eyebrow="Safety" title="Built so a bad moment stays small." tag="Every safeguard works without the cloud, and without trusting anyone's goodwill.">
+    <Sec id="safety" eyebrow="Safety" title="Built so a bad moment stays small." tag="Six rules GridGuard always keeps.">
       <div className="safe">{SAFE.map(([t, d]) => <div key={t}><h3>{t}</h3><p>{d}</p></div>)}</div>
     </Sec>
   )
@@ -191,10 +192,12 @@ export function BuiltOnAws({ compact = false }) {
 const ONBOARD = [
   ['Building meter', 'reads the total load of the building, so GridGuard knows the real headroom.'],
   ['Smart plug or relay on each geyser', 'switches the geyser on and off (a meter only measures; something has to switch).'],
-  ['Residents opt in', 'each resident joins from their phone; the admin approves the flat.'],
+  ['Residents sign up', 'each resident signs up from their phone and lands straight in their own flat.'],
   ['Set the limits', 'the admin enters the supply ceiling and the planning budget.'],
   ['Go live', 'with fail-safe: every geyser keeps a cached plan if the link drops.'],
 ]
+// The pilot button shows only once a real address is configured (VITE_PILOT_EMAIL), never the placeholder.
+const HAS_PILOT_EMAIL = Boolean(PILOT_EMAIL) && !PILOT_EMAIL.endsWith('.example')
 const ROADMAP = ['Smart-meter ingestion', 'Real plug and relay integrations', 'Multi-building dashboard', 'Tariff-aware scheduling', 'Mobile app']
 
 export function BuildingsSection() {
@@ -202,14 +205,17 @@ export function BuildingsSection() {
   return (
     <Sec id="buildings" eyebrow="For buildings" title="Built for real buildings. Pilot-ready."
       tag="Today's demo runs on a simulated 50-flat building with virtual geysers. This is what a real pilot needs.">
-      <ol className="onboard">
-        {ONBOARD.map(([t, d], i) => <li key={t}><span className="n">{i + 1}</span><div><h3>{t}</h3><p>{d}</p></div></li>)}
-      </ol>
+      <details className="onboard-fold">
+        <summary>What a real pilot needs · 5 steps</summary>
+        <ol className="onboard">
+          {ONBOARD.map(([t, d], i) => <li key={t}><span className="n">{i + 1}</span><div><h3>{t}</h3><p>{d}</p></div></li>)}
+        </ol>
+      </details>
       <div className="roadmap">
         <div className="eyebrow">Roadmap</div>
         <ul>{ROADMAP.map((r) => <li key={r}>{r}<span className="planned">Planned</span></li>)}</ul>
       </div>
-      <a className="btn primary lg" href={`mailto:${PILOT_EMAIL}?subject=${subject}`}>Talk to us about a pilot</a>
+      {HAS_PILOT_EMAIL && <a className="btn primary lg" href={`mailto:${PILOT_EMAIL}?subject=${subject}`}>Talk to us about a pilot</a>}
     </Sec>
   )
 }

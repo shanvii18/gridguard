@@ -65,7 +65,7 @@ function PeakStory() {
         <g className="ps-trip">
           <circle cx={x(peakI)} cy={y(unmanaged[peakI])} r="5" fill="#ff4d5e" />
           <circle className="ps-ring" cx={x(peakI)} cy={y(unmanaged[peakI])} r="5" fill="none" stroke="#ff4d5e" strokeWidth="2" />
-          <text x={x(peakI) + 10} y={y(unmanaged[peakI]) + 4} className="ps-lab crit strong">⚡ {peakKw} kW · supply trips</text>
+          <text x={x(peakI) + 10} y={y(unmanaged[peakI]) + 4} className="ps-lab crit strong">⚡ {peakKw} kW · over the supply</text>
         </g>
 
         {/* GridGuard */}
@@ -77,7 +77,7 @@ function PeakStory() {
       <figcaption>
         <span><i className="sw un" />Every geyser on at once</span>
         <span><i className="sw gg" />Same hot water, scheduled by GridGuard</span>
-        <span className="dim">Simulated morning ({SHOWCASE.scenario_id}) · modelled</span>
+        <span className="dim">One simulated morning · modelled, not measured</span>
       </figcaption>
     </figure>
   )
@@ -173,7 +173,7 @@ export default function HeroLanding() {
         <Stat value={BENCH.overSupply.gridguard} suffix={` / ${BENCH.mornings}`} label={`mornings over the ${CEILING} kW supply (${BENCH.overSupply.unmanaged} with no coordination)`} tone="cold" />
         <Stat value={BENCH.onTime.gridguard} decimals={1} suffix="%" label="hot water ready on time" tone="good" />
       </div>
-      <p className="hl-foot">Benchmark: {BENCH.mornings} simulated mornings × {BENCH.flats} flats, identical inputs. Modelled, not measured. The few late flats were the opted-out ones ({BENCH.lateOptOut} late flat-mornings opted out, {BENCH.lateManaged} managed).</p>
+      <p className="hl-foot">{BENCH.mornings} simulated mornings × {BENCH.flats} flats, same inputs for every mode · modelled, not measured</p>
     </section>
   )
 }

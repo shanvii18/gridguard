@@ -492,7 +492,7 @@ export default function ResidentView({ name, flatId }) {
                     { label: 'Water pump', kw: metrics.building.pump_kw ?? 0, color: SERIES_COLORS.pump, keep: true },
                     { label: 'Other building loads', kw: metrics.building.other_kw ?? 0, color: '#b39ddb' },
                   ]}
-                  caption="Simulated building. The spare part is what all the managed geysers share; GridGuard fits every heat-up inside it, so the building never trips." />
+                  caption="Simulated building. The spare part is what all the managed geysers share; GridGuard fits every heat-up inside it, so the building stays within budget." />
               )}
             </div>
             <div className="stack">

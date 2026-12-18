@@ -111,7 +111,7 @@ export default function App() {
         {session === null && (
           <nav className="top-nav" aria-label="Main">
             <a href="#how">How it works</a><a href="#screens">Product</a><a href="#buildings">For buildings</a><a href="#safety">Safety</a>
-            <a href="#auth-card" className="nav-cta">Live demo</a>
+            <a href="#auth-card" className="nav-cta">Sign in</a>
           </nav>
         )}
         <div className="right">

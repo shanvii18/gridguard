@@ -1077,3 +1077,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .landing-after .aws-strip { margin-top: 0; }
 @media (max-width: 960px) { .impact { grid-template-columns: repeat(2, 1fr); } }
 .hl-tw-cap { white-space: nowrap; }
+
+/* Landing, lighter on phones (Manas, Dec 18 night): one baseline in Impact, folded pilot steps, quieter roadmap chips,
+   AWS list in two columns, a tap-to-enlarge hint for the control-room shot. */
+.impact .vv .was { color: var(--text-3); }
+.onboard-fold { margin: 4px 0 24px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.onboard-fold > summary { cursor: pointer; font-weight: 500; font-size: 15px; }
+.onboard-fold[open] > summary { margin-bottom: 14px; }
+.onboard-fold .onboard { margin-bottom: 4px; }
+.planned { color: var(--text-3); border-color: var(--line-2); font-weight: 500; }
+.laptop a.lid { display: block; }
+.tap-hint { display: none; }
+@media (max-width: 760px) { .tap-hint { display: inline; } }
+@media (max-width: 560px) {
+  .aws-strip ul { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .aws-strip li { padding: 8px 10px; gap: 8px; }
+  .aws-strip li em { display: none; }
+  .safe { gap: 12px; }
+}
