@@ -167,21 +167,42 @@ function PeakStory() {
 }
 const VW = 600, VH = 240, PADL = 38, PADT = 14, PADB = 26
 
+const fmt1 = (v) => (Number.isInteger(v) ? String(v) : Number(v).toFixed(1))
+
 export function ImpactSection({ chart = true }) {
   const b = BENCH
+  const rows = [
+    ['Average morning peak', 'kW', b.peakAvg],
+    ['Worst morning', 'kW', b.peakWorst],
+    [`Mornings over the ${CEILING} kW supply`, `of ${b.mornings}`, b.overSupply],
+    [`Minutes over the ${BUDGET} kW budget`, 'per morning', b.overBudgetMin],
+    ['Hot water on time', '%', b.onTime],
+    ['Energy used', 'kWh', b.kwh],
+  ]
   return (
     <Sec id="impact" eyebrow="Impact · modelled" title="A smaller morning peak. Same hot water."
-      tag={`${b.mornings} simulated mornings, same inputs. Before → after: without GridGuard → with GridGuard. Individual timers shown for reference.`} wide>
+      tag={`${b.mornings} simulated mornings, same inputs, three ways to run the building.`} wide>
       <div className={`impact-grid ${chart ? '' : 'solo'}`}>
         {chart && <PeakStory />}
-        <div className="impact">
-          <div><div className="k">Average morning peak</div><div className="vv"><span className="was">{b.peakAvg.unmanaged}</span> → <b>{b.peakAvg.gridguard}</b> kW</div><div className="r">individual timers {b.peakAvg.timer} kW</div></div>
-          <div><div className="k">Worst morning</div><div className="vv"><span className="was">{b.peakWorst.unmanaged}</span> → <b>{b.peakWorst.gridguard}</b> kW</div><div className="r">individual timers {b.peakWorst.timer} kW</div></div>
-          <div><div className="k">Minutes over the {BUDGET} kW budget</div><div className="vv"><span className="was">{b.overBudgetMin.unmanaged}</span> → <b>{b.overBudgetMin.gridguard}</b> per morning</div><div className="r">individual timers {b.overBudgetMin.timer}</div></div>
-          <div><div className="k">Energy per morning</div><div className="vv"><b>{b.kwh.gridguard}</b> kWh</div><div className="r">about the same as without GridGuard ({b.kwh.unmanaged}): same water, only the timing moves</div></div>
+        <div className="itab-wrap">
+          <table className="itab">
+            <caption className="sr-only">Results of {b.mornings} simulated mornings for three ways to run the building</caption>
+            <thead>
+              <tr><th scope="col"><span className="sr-only">Measure</span></th><th scope="col">Without GridGuard</th><th scope="col">Individual timers</th><th scope="col" className="gg">With GridGuard</th></tr>
+            </thead>
+            <tbody>
+              {rows.map(([label, unit, v]) => (
+                <tr key={label}>
+                  <th scope="row">{label}<span className="u">{unit}</span></th>
+                  <td>{fmt1(v.unmanaged)}</td><td>{fmt1(v.timer)}</td><td className="gg">{fmt1(v.gridguard)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="itab-note">Same water, so about the same energy and bill. What changes is the peak the supply has to carry.</p>
         </div>
       </div>
-      <p className="footnote">Simulated, not measured. Supply ceiling {CEILING} kW (100 kVA × 0.9 × 0.8), planning budget {BUDGET} kW; base load, pump and ready-by times are model assumptions.</p>
+      <div className="footnote">Simulated, not measured · {CEILING} kW supply, {BUDGET} kW planning budget. <details className="itab-more"><summary>How we tested</summary>Supply ceiling {CEILING} kW (100 kVA × 0.9 × 0.8), planning budget {BUDGET} kW. Base load, water pump and ready-by times are model assumptions, the same for every mode on every morning.</details></div>
     </Sec>
   )
 }

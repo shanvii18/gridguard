@@ -974,6 +974,28 @@ html { scroll-behavior: smooth; }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .laptop .base { width: 104%; }
 .impact-grid > *, .impact > div { min-width: 0; }
+/* Impact: one table, three modes; GridGuard column in the accent colour */
+.itab-wrap { max-width: 860px; }
+.itab { width: 100%; border-collapse: collapse; font-size: 15px; }
+.itab th, .itab td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: baseline; }
+.itab thead th { font-size: 12px; font-weight: 500; color: var(--text-3); border-bottom-color: var(--line-2); }
+.itab tbody th { text-align: left; font-weight: 500; color: var(--text); }
+.itab tbody th .u { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-3); }
+.itab td { font: 500 15px var(--mono); color: var(--text-2); white-space: nowrap; }
+.itab .gg { color: #ffc46b; }
+.itab td.gg { font-weight: 600; background: rgba(255,173,59,.06); }
+.itab thead th.gg { background: rgba(255,173,59,.06); border-radius: 10px 10px 0 0; }
+.itab tbody tr:last-child td.gg { border-radius: 0 0 10px 10px; }
+.itab-note { margin: 14px 0 0; font-size: 14px; color: var(--text-2); }
+.itab-more { display: inline; }
+.itab-more summary { display: inline; cursor: pointer; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.itab-more[open] summary { margin-right: 6px; }
+@media (max-width: 560px) {
+  .itab { font-size: 13px; }
+  .itab th, .itab td { padding: 10px 6px; }
+  .itab td { font-size: 14px; }
+  .itab thead th { font-size: 12px; }
+}
 
 /* ---- Under the hood ---- */
 .uth { padding: 0; }
