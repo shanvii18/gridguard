@@ -28,6 +28,8 @@ export const api = {
   metrics: (withReport = false) => call('GET', `/metrics${withReport ? '?report=1' : ''}`),
   createRequest: (req) => call('POST', '/requests', req),
   setMode: (mode, flatId) => call('POST', '/my-device', flatId ? { mode, flat_id: flatId } : { mode }),
+  // P2 vacation mode (D9): ISO UTC time, or null to end it
+  setAway: (awayUntil, flatId) => call('POST', '/my-device', flatId ? { away_until: awayUntil, flat_id: flatId } : { away_until: awayUntil }),
   demo: (action, flatId) => call('POST', '/demo', flatId ? { action, flat_id: flatId } : { action }),
   residents: () => call('GET', '/residents'),
   residentAction: (username, action, flatId) => call('POST', '/residents', flatId ? { username, action, flat_id: flatId } : { username, action }),

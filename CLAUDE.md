@@ -36,6 +36,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | L | Login + onboarding (D5, revised) | ✅ | ✅ | ✅ | sign up → code → straight into own flat's resident view; admin can switch to "Resident view" of any flat |
 | 11 | Bedrock report + template fallback | ✅ | ✅ | ◐ | template works now; Bedrock only if the support case unblocks it (optional) |
 | H | Amplify Hosting live link (no DEMO banner) | ✅ | ✅ | ✅ | `main.<id>.amplifyapp.com` shows live data |
+| P2 | Quick Warm / Full Hot + vacation mode | ✅ | ⬜ | ⬜ | Heat now + request form offer Quick warm 40 °C / Full hot 55 °C · "Going away?" card: no heating until the return date, routines resume. See D9 |
 | V | Video ≤ 2:55 (script below) | ⬜ | — | ⬜ | unlisted YouTube link opens signed-out |
 | W | Writeup + README | draft (`docs/writeup.md`) | — | ⬜ | submitted |
 | P1 | Predictive overload / urgent hot water / cold-wave | ✅ | ✅ | ⬜ | Started Dec 18 on Shanvi's call (all P0 accepted on AWS). Urgent "Heat now" first in line, never over 68 kW · Cold wave button → longer heat-ups start earlier · "Overload risk in ~N min (heuristic)" line on admin. See D8 |
@@ -145,7 +146,7 @@ Code: [shared/gridguard_shared/contract.py](shared/gridguard_shared/contract.py)
 
 | Object | Fields | Owner |
 |---|---|---|
-| Device | `flat_id, tank_l, rated_kw, mode, plan_version` | Manas |
+| Device | `flat_id, tank_l, rated_kw, mode, plan_version` (+ optional `away_until`, D9) | Manas |
 | Telemetry | `timestamp, flat_id, kw, state, energy_kwh, source` | Both |
 | Request | `request_id, flat_id, ready_by, target_c, repeat_days, priority` | Both |
 | Plan | `flat_id, start, end, version, valid_until, status` | Manas |
@@ -175,6 +176,7 @@ Telemetry `energy_kwh` = energy used in the **current heating cycle** (resets ea
 | `GET /metrics[?report=1]` | everyone: `{limits, building, benchmark}` · admin adds `{open_alerts, twin[50], load_trace}` and `report` | benchmark = per-mode averages + `peak_reduction_vs_*_pct` |
 | `POST /demo` `{action, flat_id?}` | admin | 202; publishes to `gridguard/demo` (or replans; `cloud_reconnect` also replans) |
 | `POST /my-device` `{mode, flat_id?}` (D6) | resident (own) · admin | 200 `{mode, changed, plan_version}`; bumps plan_version, sends `cmd` with the mode, replans |
+| `POST /my-device` `{away_until: ISO\|null, flat_id?}` (D9) | resident (own) · admin | 200 `{away_until, mode}`; vacation mode on/off (≤ 30 days), replans. One-off requests while away → 409 |
 | `GET /residents` · `POST /residents` `{username, action: approve\|reject\|reset_password, flat_id?}` (D5) | admin | pending sign-ups + approved residents (never passwords); approve sets `custom:flat_id` + group `resident` |
 `repeat_days` are **IST weekdays**. `ready_by` = next occurrence (UTC). Infeasible plan = segment with status `infeasible`; its `end` is the ETA.
 
@@ -250,6 +252,11 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - **Cold-wave adjustment (approximate):** `BuildingLoad.inlet_c` is an optional building-level estimate of the cold-water inlet. The scheduler uses it for heating time (colder → longer → earlier start), the ingest fault rule uses it (removes the D1 cold-inlet limit), and the resident estimate shows it. Ingest replans when it changes by ≥ 2 °C. Demo: `cold_wave_on/off` drops the simulated inlet 12 → 6 °C. Labelled "approximate" in the UI.
 - **Predictive overload (heuristic label):** `GET /metrics` (admin) adds `forecast`: uncontrolled load (base + pump + other) follows its last-15-min trend (change capped at ±5 kW) + geysers already planned at that time + opted-out/override geysers drawing now, at +15 and +30 min; `risk` = above 68 kW. Code `backend/api/metrics_view.py::predict_overload`. Not a trained model.
 - Tests: `tests/test_p1.py` (18).
+
+**D9 (Dec 18, Shanvi): P2 built.**
+- **Quick Warm / Full Hot:** two ready-made levels, 40 °C and 55 °C, on the request form and on Heat now (Heat now stays urgent, P1). No backend change: they are just `target_c`, so the scheduler and physics already handle them (40 °C needs ~18 min vs ~28 min for 15 L).
+- **Vacation mode:** optional `Device.away_until` (UTC). The scheduler plans no deadline before it (already planned segments come back `cancelled`) and plans a routine's first time after it. Return date = that day 06:00 IST. API: `POST /my-device {away_until}`; one-off requests inside the vacation → 409. Twin shows "Away". Tests: `tests/test_p2.py`.
+- "Later" in the playbook (shared bathroom batching, hostels/PGs/hotels) stays unbuilt.
 
 **Benchmark result (100 seeded mornings × 50 flats, `simulator/benchmark.py`, modelled):** GridGuard avg peak 67.4 kW (worst 70.6) vs unmanaged 80.3 (96.3) and timers 82.2 (100.4); mornings above the 72 kW ceiling 0 vs 95 vs 95; on time 99.1 % vs 76.7 % vs 99.1 %; D1 false alarms 0; stuck thermostat detected 8.3 min (15 L) / 13.5 min (25 L) after a healthy cycle would end. Assumptions are at the top of `simulator/model.py` (pump 5 kW, base 22 kW + 9 kW morning bump, 1 kW forecast margin, ready-by clusters 06:45 / 07:30).
 

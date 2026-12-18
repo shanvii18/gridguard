@@ -269,11 +269,14 @@ def plan_building(inp: SchedulerInput) -> dict[str, list[Segment]]:
         current = inp.current_plans.get(fid, [])
         heating_late = any(p.status == "infeasible" and parse_utc(p.end, "end") > now for p in current)
         best = None
+        back = parse_utc(dev.away_until, "away_until") if dev.away_at(now) else None   # P2 vacation (D9)
         for r in by_flat.get(fid, []):
-            cands = [next_deadline(r, now)]
+            cands = [next_deadline(r, max(now, back) if back else now)]   # first time after the vacation
             if heating_late:
                 cands.append(overdue_deadline(r, now))     # still owed hot water for a passed deadline
             for dl in cands:
+                if dl and back and dl <= back:
+                    continue                                 # P2 vacation mode (D9): nothing while away
                 if dl and (best is None or dl < best[0]):
                     best = (dl, r.target_c, r.priority == "urgent")
         if not best:

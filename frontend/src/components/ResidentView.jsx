@@ -15,6 +15,10 @@ const PRESETS = {
   weekend: { label: 'Weekend', days: ['sat', 'sun'] },
 }
 const C = 4.186
+// P2 Quick Warm / Full Hot: two ready-made hot-water levels (the scheduler just sees target_c)
+const LEVELS = { quick: { label: 'Quick warm', target: 40, note: 'warm enough for a quick shower' },
+  full: { label: 'Full hot', target: 55, note: 'a full hot tank' } }
+const minutesFor = (est, target) => (est.tank_l * C * (target - est.inlet_c) / est.rated_kw) * est.loss_factor / 60
 
 // API messages are written for developers; residents get the same meaning in plain words.
 function friendly(msg = '') {
@@ -22,6 +26,8 @@ function friendly(msg = '') {
   if (msg.includes('active requests')) return 'You already have 5 hot-water times saved. That is the most one flat can have.'
   if (msg.includes('opted out')) return 'GridGuard is switched off for your flat. Turn it on below to save hot-water times.'
   if (msg.includes('own flat')) return 'You can only see and change your own flat.'
+  if (msg.includes('vacation mode')) return 'You are in vacation mode for that time. End vacation mode first.'
+  if (msg.includes('away_until must be')) return 'Pick a return date in the next 30 days.'
   if (msg.includes('already has an urgent')) return 'You already asked for urgent hot water. It is first in line; one urgent request at a time.'
   return msg
 }
@@ -118,6 +124,7 @@ function Hero({ data }) {
   const st = liveStatus(data)
   const heating = st?.state === 'heating'
   const optedOut = data.device.mode === 'opt_out'
+  const awayUntil = data.device.away_until && new Date(data.device.away_until) > new Date() ? data.device.away_until : null
   const ready = plan?.infeasible ? plan.eta : next?.next_ready || next?.ready_by || plan?.ready_at
 
   return (
@@ -125,12 +132,17 @@ function Hero({ data }) {
       <div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <div className="eyebrow">Flat {data.flat_id} · {data.device.tank_l} L · {data.device.rated_kw} kW geyser</div>
-          {(optedOut || st) && <StatePill state={optedOut ? 'opt_out' : st.state} />}
+          {!awayUntil && (optedOut || st) && <StatePill state={optedOut ? 'opt_out' : st.state} />}
         </div>
         {optedOut ? (
           <>
             <div className="ready">Your geyser runs<br /><em style={{ color: 'var(--cold)' }}>on its own timer.</em></div>
             <p className="lede">You have opted out of GridGuard scheduling. Switch it back on below whenever you like; the building plans around your geyser either way.</p>
+          </>
+        ) : awayUntil && !segs.some((x) => x.status !== 'cancelled' && new Date(x.end) > new Date()) ? (
+          <>
+            <div className="ready">On vacation<br /><em style={{ color: 'var(--heat)' }}>until {fmtDate(awayUntil)}.</em></div>
+            <p className="lede">Your geyser stays off while you're away, so no power is wasted. Your saved times start again from {fmtTime(awayUntil)} IST that day.</p>
           </>
         ) : !segs.length ? (
           <>
@@ -170,17 +182,20 @@ function Controls({ data, onChanged, flatId }) {
   const managed = data.device.mode === 'managed'
   const est = data.heating_estimate
 
-  async function heatNow() {
+  const away = data.device.away_until && new Date(data.device.away_until) > new Date() ? data.device.away_until : null
+
+  async function heatNow(level) {
     setBusy('heat')
     setErr('')
     setMsg('')
     try {
-      const ready = new Date(Date.now() + (Math.ceil(est.minutes) + 6) * 60000)
+      const target = LEVELS[level].target
+      const ready = new Date(Date.now() + (Math.ceil(minutesFor(est, target)) + 6) * 60000)
       ready.setSeconds(0, 0)
       // P1 urgent hot water: first in line, but still only inside the building's 68 kW budget
-      await api.createRequest({ ready_by: toUtcIso(ready), target_c: est.target_c, repeat_days: [], priority: 'urgent',
+      await api.createRequest({ ready_by: toUtcIso(ready), target_c: target, repeat_days: [], priority: 'urgent',
         ...(flatId ? { flat_id: flatId } : {}) })
-      setMsg(`Urgent: you're first in line for hot water by ${fmtTime(toUtcIso(ready))}. It starts now if the building has room; otherwise you'll see the earliest time above.`)
+      setMsg(`${LEVELS[level].label}, urgent: you're first in line for hot water by ${fmtTime(toUtcIso(ready))}. It starts now if the building has room; otherwise you'll see the earliest time above.`)
       setTimeout(onChanged, 1200)
     } catch (e) {
       setErr(friendly(e.message))
@@ -211,8 +226,13 @@ function Controls({ data, onChanged, flatId }) {
           <div className="eyebrow">Need it sooner?</div>
           <h2 style={{ marginTop: 6 }}>Heat now</h2>
           <p className="muted small" style={{ margin: '6px 0 12px' }}>Urgent: you go first in line. It starts straight away if the building has spare power; if not, you see the earliest time it can start. It never overloads the building.</p>
-          <button className="btn primary" onClick={heatNow} disabled={!!busy || !managed}><Bolt style={{ width: 16 }} />{busy === 'heat' ? 'Asking…' : `Heat now (~${Math.round(est.minutes)} min)`}</button>
+          <div className="row">
+            <button className="btn primary" onClick={() => heatNow('full')} disabled={!!busy || !managed || !!away}><Bolt style={{ width: 16 }} />{busy === 'heat' ? 'Asking…' : `Full hot · ~${Math.round(minutesFor(est, 55))} min`}</button>
+            <button className="btn" onClick={() => heatNow('quick')} disabled={!!busy || !managed || !!away}>{`Quick warm · ~${Math.round(minutesFor(est, 40))} min`}</button>
+          </div>
+          <p className="tiny dim" style={{ marginTop: 8 }}>Full hot = 55 °C. Quick warm = 40 °C, ready sooner and uses less power.</p>
           {!managed && <p className="small muted" style={{ marginTop: 8 }}>Switch GridGuard on to use Heat now.</p>}
+          {away && <p className="small muted" style={{ marginTop: 8 }}>You're in vacation mode. End it below to heat now.</p>}
         </div>
         <div data-tour="opt-switch">
           <div className="eyebrow">Your choice</div>
@@ -224,10 +244,56 @@ function Controls({ data, onChanged, flatId }) {
             <span>{managed ? 'On · GridGuard plans my geyser' : 'Off · my geyser uses its own timer'}</span>
           </label>
         </div>
+        {managed && <Vacation away={away} flatId={flatId} busy={busy} setBusy={setBusy} setMsg={setMsg} setErr={setErr} onChanged={onChanged} />}
       </div>
       {msg && <p className="ok-msg" role="status" style={{ marginTop: 12 }}>✓ {msg}</p>}
       {err && <p className="error" role="alert" style={{ marginTop: 12 }}>{err}</p>}
     </section>
+  )
+}
+
+/** P2 vacation mode (D9): no heating until the date you pick; your saved times start again after. */
+function Vacation({ away, flatId, busy, setBusy, setMsg, setErr, onChanged }) {
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const [day, setDay] = useState(tomorrow)
+  async function save(until) {
+    setBusy('away')
+    setErr('')
+    setMsg('')
+    try {
+      await api.setAway(until, flatId)
+      setMsg(until ? `Vacation mode on. No heating until ${fmtDate(until)}, ${fmtTime(until)} IST; your saved times start again after.`
+        : 'Welcome back. GridGuard is planning your next heat-up.')
+      onChanged()
+    } catch (e) {
+      setErr(friendly(e.message))
+    } finally {
+      setBusy('')
+    }
+  }
+  // "Back on" a date = that day 06:00 IST, so the morning's hot water is planned.
+  const backAt = (d) => toUtcIso(new Date(`${d}T06:00:00+05:30`))
+  return (
+    <div data-tour="vacation">
+      <div className="eyebrow">Going away?</div>
+      <h2 style={{ marginTop: 6 }}>Vacation mode</h2>
+      {away ? (
+        <>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>On until <b>{fmtDate(away)}, {fmtTime(away)} IST</b>. Your geyser stays off; your saved times start again after.</p>
+          <button className="btn" onClick={() => save(null)} disabled={!!busy}>{busy === 'away' ? 'Saving…' : "I'm back · end vacation mode"}</button>
+        </>
+      ) : (
+        <>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>No heating while you're away, so no wasted power. Your saved times start again on the day you're back.</p>
+          <div className="row">
+            <label className="field" style={{ margin: 0 }}><span className="label">Back on</span>
+              <input type="date" value={day} min={tomorrow} onChange={(e) => setDay(e.target.value)} />
+            </label>
+            <button className="btn" style={{ alignSelf: 'end' }} onClick={() => save(backAt(day))} disabled={!!busy || !day}>{busy === 'away' ? 'Saving…' : 'Start vacation mode'}</button>
+          </div>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -315,9 +381,12 @@ function RequestForm({ onCreated, disabled, flatId }) {
             <button type="button" key={d} className="chip day" aria-pressed={days.includes(d)} onClick={() => toggleDay(d)}>{DAY_LABEL[d]}</button>
           ))}</div>
         </div>
-        <label className="field"><span className="label">How hot? · <b className="mono" style={{ color: 'var(--heat)' }}>{target} °C</b></span>
-          <input type="range" min="35" max="60" step="1" value={target} onChange={(e) => setTarget(e.target.value)} />
-        </label>
+        <div className="field"><span className="label">How hot? · <b className="mono" style={{ color: 'var(--heat)' }}>{target} °C</b></span>
+          <div className="row">{Object.entries(LEVELS).map(([k, l]) => (
+            <button type="button" key={k} className="chip" aria-pressed={Number(target) === l.target} onClick={() => setTarget(l.target)}>{l.label} · {l.target} °C</button>
+          ))}</div>
+          <input type="range" min="35" max="60" step="1" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Exact temperature" />
+        </div>
         {error && <p className="error" role="alert">{error}</p>}
         {msg && <p className="ok-msg" role="status">✓ {msg}</p>}
         <button className="btn primary" disabled={busy || disabled}>{busy ? 'Saving…' : 'Save'}</button>

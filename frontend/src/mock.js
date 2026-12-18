@@ -5,7 +5,7 @@ import { nextIstOccurrence, toUtcIso } from './time'
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
 const OPT_OUT = new Set(['F13', 'F37'])
 const state = {
-  pump: false, coldWave: false, fault: null, faultAt: 0, requests: [], disconnected: false, discAt: 0, mode: {}, bumps: {},
+  pump: false, coldWave: false, away: {}, fault: null, faultAt: 0, requests: [], disconnected: false, discAt: 0, mode: {}, bumps: {},
   residents: [
     { username: 'u-ravi', name: 'Ravi Kumar', email: 'ravi@gridguard.demo', email_verified: true, requested_flat: 'F12', flat_id: '', status: 'CONFIRMED', enabled: true, created_at: '2026-12-17T09:12:00Z', role: 'pending' },
     { username: 'u-meera', name: 'Meera Iyer', email: 'meera@gridguard.demo', email_verified: true, requested_flat: 'F31', flat_id: '', status: 'CONFIRMED', enabled: true, created_at: '2026-12-17T10:40:00Z', role: 'pending' },
@@ -52,7 +52,7 @@ function twin(geysersKw) {
       rated_kw: 2, state: st, kw: st === 'heating' || st === 'override' ? 2 : 0, last_seen: seenAt(),
       energy_kwh: state.fault === f ? faultEnergy() : st === 'heating' ? +(seeded(i + k) * 0.8).toFixed(2) : 0,
       threshold_kwh: threshold, alert: state.fault === f && faultEnergy() > threshold,
-      plan: mockPlan(st, i, k) }
+      plan: mockPlan(st, i, k), away: !!state.away[f] && new Date(state.away[f]) > new Date() }
   })
 }
 
@@ -149,13 +149,14 @@ export async function mockApi(method, path, body, session) {
   if (method === 'GET' && route === '/my-plan') {
     const flat = new URLSearchParams(qs || '').get('flat_id') || session.flatId
     const mode = state.mode[flat] || (OPT_OUT.has(flat) ? 'opt_out' : 'managed')
-    const p = mode === 'managed' ? plan(flat, now) : null
+    const isAway = state.away[flat] && new Date(state.away[flat]) > new Date()
+    const p = mode === 'managed' && !isAway ? plan(flat, now) : null
     const seg = p?.segments[0]
     const heatingNow = seg && new Date(seg.start).getTime() <= now && now < new Date(seg.end).getTime() && seg.status !== 'infeasible'
     const doneFrac = seg ? Math.max(0, Math.min(1, (now - new Date(seg.start).getTime()) / (new Date(seg.end) - new Date(seg.start)))) : 0
     const reqs = state.requests.filter((r) => r.flat_id === flat && !r.heat_now)
     return delay({
-      flat_id: flat, device: { flat_id: flat, tank_l: 15, rated_kw: 2, mode, plan_version: 6 },
+      flat_id: flat, device: { flat_id: flat, tank_l: 15, rated_kw: 2, mode, plan_version: 6, ...(state.away[flat] ? { away_until: state.away[flat] } : {}) },
       plan: p,
       requests: reqs.length ? reqs : [{ request_id: 'demo', flat_id: flat, ready_by: nextIstOccurrence('07:30'), target_c: 55,
         repeat_days: ['mon', 'tue', 'wed', 'thu', 'fri'], priority: 'normal' }],
@@ -177,6 +178,10 @@ export async function mockApi(method, path, body, session) {
   }
   if (method === 'POST' && route === '/my-device') {
     const flat = body.flat_id || session.flatId
+    if ('away_until' in body && !('mode' in body)) {
+      state.away[flat] = body.away_until
+      return delay({ flat_id: flat, away_until: body.away_until, mode: 'managed' })
+    }
     const prev = state.mode[flat] || (OPT_OUT.has(flat) ? 'opt_out' : 'managed')
     state.mode[flat] = body.mode
     return delay({ flat_id: flat, mode: body.mode, changed: prev !== body.mode, plan_version: 7 })

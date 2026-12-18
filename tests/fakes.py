@@ -41,14 +41,18 @@ class FakeTable:
         item = self.items.get(self._key(Key))
         return {"Item": dict(item)} if item else {}
 
-    def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, ConditionExpression=None,
+    def update_item(self, Key, UpdateExpression, ExpressionAttributeValues=None, ConditionExpression=None,
                     ExpressionAttributeNames=None):
+        values = ExpressionAttributeValues or {}
         existing = self.items.get(self._key(Key))
-        self._check(existing, ConditionExpression, ExpressionAttributeValues)
+        self._check(existing, ConditionExpression, values)
         item = existing if existing is not None else dict(Key)
         names = ExpressionAttributeNames or {}
+        if UpdateExpression.startswith("REMOVE "):
+            for attr in UpdateExpression[len("REMOVE "):].split(","):
+                item.pop(names.get(attr.strip(), attr.strip()), None)
         for attr, ph in re.findall(r"(#?\w+) = (:\w+)", UpdateExpression.replace("SET ", "")):
-            item[names.get(attr, attr)] = ExpressionAttributeValues[ph]
+            item[names.get(attr, attr)] = values[ph]
         self.items[self._key(Key)] = item
 
     def delete_item(self, Key, ReturnValues=None):

@@ -21,7 +21,8 @@ const GAP = (X1 - X0 - 2 * 16 - PER * WIN_W) / (PER - 1)
 
 export const LABEL = { heating: 'Heating now', ready: 'Hot water ready', queued: 'Heats in the next slot',
   delayed: 'Delayed · building full', paused: 'Paused for building load', idle: 'Idle',
-  override: 'Manual override', alert: 'Suspected fault', no_data: 'No recent data', opt_out: 'Opted out (own timer)' }
+  override: 'Manual override', alert: 'Suspected fault', no_data: 'No recent data', opt_out: 'Opted out (own timer)',
+  away: 'Away (vacation mode)' }
 
 // One colour per job (text never wears these; labels stay in text inks).
 export const TONE = { heating: '#ff9a2e', ready: '#ffe2a8', queued: '#ff8a1f', delayed: '#a8641e',
@@ -41,6 +42,7 @@ export function cls(t) {
   if (t.state === 'override' || (t.mode === 'opt_out' && t.state === 'heating')) return 'override'
   if (t.state === 'heating') return 'heating'
   if (t.state === 'paused') return 'paused'
+  if (t.away) return 'away'
   if (p.eta) return 'delayed'
   if (t.state === 'queued' || p.next) return 'queued'
   if (p.ready) return 'ready'
@@ -50,11 +52,11 @@ export function cls(t) {
 
 const FILL = {
   heating: 'url(#tw-heat)', override: 'url(#tw-override)', ready: 'url(#tw-ready)', queued: '#4a2a0c',
-  delayed: '#2a1a0b', paused: '#1f160e', idle: '#101317', no_data: '#08090b', opt_out: '#17181b',
+  delayed: '#2a1a0b', paused: '#1f160e', idle: '#101317', no_data: '#08090b', opt_out: '#17181b', away: '#060708',
   alert: 'url(#tw-alert)',
 }
 const STROKE = { heating: '#ffc061', ready: '#fff1d0', queued: '#8a4d14', delayed: '#6e4216', paused: '#4a3420',
-  override: '#ffb08a', no_data: '#14171b', alert: '#ff8a8f', idle: '#1c2026', opt_out: '#24262a' }
+  override: '#ffb08a', no_data: '#14171b', alert: '#ff8a8f', idle: '#1c2026', opt_out: '#24262a', away: '#3a2a1a' }
 const GLOW = { heating: [.65, 6], override: [.85, 9], alert: [.9, 10], ready: [.35, 4] }   // [opacity, spread]
 
 export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, ambient = false, selected, onSelect, compact = false,
@@ -195,7 +197,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
 
         {/* window mullions for idle glass */}
         {flats.map((t, i) => {
-          if (!['idle', 'no_data', 'opt_out'].includes(cls(t))) return null
+          if (!['idle', 'no_data', 'opt_out', 'away'].includes(cls(t))) return null
           const { x, y } = cellXY(i)
           return <line key={`m${t.flat_id}`} x1={x + WIN_W / 2} x2={x + WIN_W / 2} y1={y + 2} y2={y + WIN_H - 2} stroke="#000" strokeOpacity=".25" pointerEvents="none" />
         })}
@@ -288,9 +290,11 @@ export function TowerLegend({ twin }) {
     ['paused', '#1f160e', '#4a3420'],
     ['idle', '#101317', '#1c2026'],
     ['opt_out', '#17181b', '#24262a'],
+    ['away', '#060708', '#3a2a1a'],
   ]
   const short = { heating: 'Heating now', ready: 'Hot water ready', queued: 'Next slot', delayed: 'Delayed (ETA)',
-    override: 'Manual override', alert: 'Suspected fault', paused: 'Paused', idle: 'Idle', opt_out: 'Opted out' }
+    override: 'Manual override', alert: 'Suspected fault', paused: 'Paused', idle: 'Idle', opt_out: 'Opted out',
+    away: 'Away' }
   return (
     <div className="tower-legend">
       {items.map(([k, bg, border]) => (

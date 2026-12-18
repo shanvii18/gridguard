@@ -105,13 +105,27 @@ class Device(_Base):
     rated_kw: float
     mode: str
     plan_version: int
+    # Decision D9 (P2 vacation mode): no heating is planned before this UTC time. Missing = at home.
+    away_until: str | None = None
 
     @classmethod
     def from_dict(cls, d: Mapping[str, Any]) -> "Device":
         _require(d, "flat_id", "tank_l", "rated_kw", "mode", "plan_version")
+        away = d.get("away_until")
+        if away is not None:
+            parse_utc(away, "away_until")
         return cls(_flat_id(d["flat_id"]), _num(d["tank_l"], "tank_l", 5, 100),
                    _num(d["rated_kw"], "rated_kw", 0.5, 5), _enum(d["mode"], "mode", DEVICE_MODES),
-                   _int(d["plan_version"], "plan_version"))
+                   _int(d["plan_version"], "plan_version"), away)
+
+    def to_dict(self) -> dict[str, Any]:
+        out = asdict(self)
+        if out["away_until"] is None:
+            del out["away_until"]
+        return out
+
+    def away_at(self, now: datetime) -> bool:
+        return self.away_until is not None and parse_utc(self.away_until, "away_until") > now
 
 
 @dataclass

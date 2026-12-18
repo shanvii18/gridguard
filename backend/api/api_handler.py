@@ -188,6 +188,8 @@ def post_requests(event, who):
     device = _device(flat_id)
     if device.mode == "opt_out":
         raise HttpError(409, "this flat has opted out of GridGuard scheduling")
+    if not req.repeat_days and device.away_at(ready):
+        raise HttpError(409, "this flat is in vacation mode until then; end vacation mode first")
     active = _active_requests(flat_id, now)
     if len(active) >= MAX_ACTIVE_REQUESTS:
         raise HttpError(429, f"at most {MAX_ACTIVE_REQUESTS} active requests per flat")
@@ -262,6 +264,7 @@ def get_metrics(event, who):
         last = max(rows, key=lambda r: r["timestamp"]) if rows else None
         plan = _latest_plan(d.flat_id)
         twin.append({"flat_id": d.flat_id, "mode": d.mode, "plan_version": d.plan_version,
+                     "away": d.away_at(now),
                      "tank_l": d.tank_l, "rated_kw": d.rated_kw,
                      "state": last["state"] if last else "no_data", "kw": last["kw"] if last else 0.0,
                      "last_seen": last["timestamp"] if last else None, "alert": d.flat_id in alert_flats,
@@ -305,9 +308,12 @@ def post_demo(event, who):
 
 
 def post_my_device(event, who):
-    """Decision D6, playbook #09 opt-in: {mode: managed|opt_out, flat_id?}. Residents: own flat only."""
+    """Decision D6, playbook #09 opt-in: {mode: managed|opt_out, flat_id?}. Residents: own flat only.
+    D9 (P2 vacation mode): {away_until: ISO UTC | null} sets or ends vacation mode."""
     body = _body(event)
     flat_id = _target_flat(who, body.get("flat_id"))
+    if "away_until" in body and "mode" not in body:
+        return _set_away(flat_id, body["away_until"])
     mode = body.get("mode")
     if mode not in DEVICE_MODES:
         raise HttpError(400, f"mode must be one of {sorted(DEVICE_MODES)}")
@@ -330,6 +336,30 @@ def post_my_device(event, who):
     aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "new_request", "flat_id": flat_id})
     log.info("GRIDGUARD_MODE %s %s v%d", flat_id, mode, version)
     return _resp(200, {"flat_id": flat_id, "mode": mode, "changed": True, "plan_version": version})
+
+
+VACATION_MAX_DAYS = 30
+
+
+def _set_away(flat_id: str, away: Any):
+    now = mv.utc_now()
+    if away is not None:
+        try:
+            when = parse_utc(away, "away_until")
+        except ContractError as exc:
+            raise HttpError(400, str(exc)) from exc
+        if not now < when <= now + timedelta(days=VACATION_MAX_DAYS):
+            raise HttpError(400, f"away_until must be in the future and within {VACATION_MAX_DAYS} days")
+    device = _device(flat_id)
+    if away is None:
+        aws.table("devices").update_item(Key={"flat_id": flat_id}, UpdateExpression="REMOVE away_until")
+    else:
+        aws.table("devices").update_item(Key={"flat_id": flat_id}, UpdateExpression="SET away_until = :a",
+                                         ExpressionAttributeValues={":a": away})
+    # The scheduler cancels what is planned while away and plans again after (routines resume by themselves).
+    aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "new_request", "flat_id": flat_id})
+    log.info("GRIDGUARD_AWAY %s until %s", flat_id, away)
+    return _resp(200, {"flat_id": flat_id, "away_until": away, "mode": device.mode})
 
 
 def get_residents(event, who):
