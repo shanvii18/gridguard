@@ -43,6 +43,7 @@ TARGET_C = float(os.environ.get("DEFAULT_TARGET_C", "55"))   # used when a flat 
 CACHE_SECONDS = int(os.environ.get("LOOKUP_CACHE_SECONDS", "60"))
 REPLAN_DELTA_KW = float(os.environ.get("REPLAN_DELTA_KW", "2"))      # uncontrolled-load change
 PUMP_DELTA_KW = float(os.environ.get("PUMP_DELTA_KW", "0.5"))        # pump on/off
+INLET_DELTA_C = float(os.environ.get("INLET_DELTA_C", "2"))         # D8: inlet estimate change
 OPEN_KEY = "OPEN"
 
 _cache: dict[tuple[str, str], tuple[float, Any]] = {}
@@ -75,6 +76,14 @@ def _load_target_c(flat_id: str) -> float:
     )
     targets = [float(i["target_c"]) for i in resp.get("Items", []) if i.get("target_c") is not None]
     return max(targets) if targets else TARGET_C
+
+
+def _load_inlet_c() -> float:
+    """D8 (P1 cold wave): the building's latest inlet estimate, else the configured inlet."""
+    last = aws.latest_item("telemetry", "flat_id", BUILDING_ID)
+    if last and last.get("inlet_c") is not None:
+        return float(last["inlet_c"])
+    return INLET_C
 
 
 def _open_or_update_alert(t: Telemetry, threshold: float, reason: str) -> str:
@@ -138,7 +147,8 @@ def process_flat(message: dict[str, Any]) -> dict[str, Any]:
 
     target_c = _cached("target", t.flat_id, lambda: _load_target_c(t.flat_id))
     fault = evaluate_stuck_thermostat(
-        tank_l=float(device["tank_l"]), rated_kw=float(device["rated_kw"]), inlet_c=INLET_C,
+        tank_l=float(device["tank_l"]), rated_kw=float(device["rated_kw"]),
+        inlet_c=_cached("inlet", BUILDING_ID, _load_inlet_c),
         target_c=target_c, cycle_energy_kwh=t.energy_kwh, kw=t.kw, state=t.state)
     if fault.suspected:
         result["alert"] = _open_or_update_alert(t, fault.threshold_kwh, fault.reason)
@@ -156,8 +166,11 @@ def process_building(message: dict[str, Any]) -> dict[str, Any]:
         replan = True
     elif b.timestamp > prev["timestamp"]:  # ignore late/out-of-order messages
         p = BuildingLoad.from_dict(aws.from_ddb(prev))
+        inlet_now = b.inlet_c if b.inlet_c is not None else INLET_C
+        inlet_before = p.inlet_c if p.inlet_c is not None else INLET_C
         replan = (abs(b.pump_kw - p.pump_kw) >= PUMP_DELTA_KW
-                  or abs(b.uncontrolled_kw - p.uncontrolled_kw) >= REPLAN_DELTA_KW)
+                  or abs(b.uncontrolled_kw - p.uncontrolled_kw) >= REPLAN_DELTA_KW
+                  or abs(inlet_now - inlet_before) >= INLET_DELTA_C)      # D8: cold wave → heating takes longer
     if replan:
         aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "building_load_change", "at": b.timestamp})
     return {"flat_id": BUILDING_ID, "stored": True, "alert": None, "replan": replan}

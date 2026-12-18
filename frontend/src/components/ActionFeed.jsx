@@ -99,6 +99,28 @@ export const ACTIONS = {
     { id: 'cached', label: 'Geysers keep running their cached plans', check: () =>
       ({ ok: true, detail: 'only valid segments, under a safe local budget (68 kW − last known load − 2 kW)' }) },
   ] },
+  // P1 cold-wave adjustment (D8, approximate): colder inlet water → longer heat-ups → the scheduler starts earlier
+  cold_wave_on: { title: 'Cold wave', needsLive: true, steps: [
+    { id: 'inlet', label: 'Building reports colder inlet water', wait: 90, check: (c) => {
+      const b = c.data?.building
+      return b && b.cold_wave && ms(b.timestamp) >= c.t0 - 1000 ? { ok: true, detail: `inlet ≈ ${b.inlet_c} °C (approximate)` } : null
+    } },
+    { id: 'longer', label: 'Each heat-up now takes longer', check: (c) =>
+      ({ ok: true, detail: `15 L to 55 °C: ${Math.round((15 * 4.186 * (55 - (c.data?.building?.inlet_c ?? 12)) / 2) * 1.25 / 60)} min (was 28 min)` }) },
+    replanStep('Scheduler moved heat-ups earlier'),
+    { id: 'budget', label: 'Building stays under the 68 kW budget', wait: 400, check: (c) => {
+      const t = totalNow(c.data)
+      if (t == null || c.since() < 4) return null
+      return { ok: t <= c.data.limits.planning_budget_kw + 0.8, detail: `${kw(t)} now` }
+    } },
+  ] },
+  cold_wave_off: { title: 'Cold wave over', needsLive: true, steps: [
+    { id: 'inlet', label: 'Inlet water back to normal', wait: 90, check: (c) => {
+      const b = c.data?.building
+      return b && !b.cold_wave && ms(b.timestamp) >= c.t0 - 1000 ? { ok: true, detail: `inlet ${b.inlet_c} °C` } : null
+    } },
+    replanStep('Scheduler replanned'),
+  ] },
   cloud_reconnect: { title: 'Restore internet', needsLive: false, steps: [
     { id: 'back', label: 'All 50 flats report in again', wait: 90, check: (c) => {
       const b = c.data?.building

@@ -7,7 +7,7 @@ Publishes every step (default: every 20 real seconds; the clock runs at real tim
 Listens to:
   gridguard/cmd/{flat_id}         versioned plan: cache it, reject stale versions, heat only inside segments,
                                   after valid_until with no newer plan defer unplanned heating (slide 09)
-  gridguard/demo                  pump_on/off, inject/clear_fault, cloud_disconnect/reconnect
+  gridguard/demo                  pump_on/off, inject/clear_fault, cloud_disconnect/reconnect, cold_wave_on/off (D8)
 
 Offline (demo "cloud_disconnect"): nothing is published and commands are ignored, as if the network were down.
 Geysers keep following their still-valid cached plans under a conservative local budget (planning budget −
@@ -58,6 +58,7 @@ DEFAULT_TARGET_C = 55.0          # the plan command carries no temperature; the 
 OFFLINE_MARGIN_KW = 2.0          # extra safety margin for the local budget while the cloud is unreachable
 USE_AT_IST_MINUTE = 10 * 60     # the morning's hot water is used by 10:00 IST → tanks refill cold once a day
 USE_DROP_TO_C = CONFIGURED_INLET_C + 6
+COLD_WAVE_INLET_C = 6.0          # D8 demo: a cold wave drops the inlet water from 12 °C to about 6 °C (approximate)
 ACTIVE_STATUSES = {"scheduled", "active"}
 
 
@@ -85,6 +86,7 @@ class LiveBuilding:
     geysers: dict[str, Geyser] = field(init=False)
     plans: dict[str, CachedPlan] = field(init=False, default_factory=dict)
     pump_on: bool = False
+    cold_wave: bool = False
     online: bool = True
     offline_since: datetime | None = None
     last_uncontrolled_kw: float = BASE_NIGHT_KW
@@ -141,6 +143,8 @@ class LiveBuilding:
             return None                       # the network is "down": other demo actions can't arrive
         if action in ("pump_on", "pump_off"):
             self.pump_on = action == "pump_on"
+        elif action in ("cold_wave_on", "cold_wave_off"):
+            self.cold_wave = action == "cold_wave_on"
         elif action in ("inject_fault", "clear_fault") and flat in self.geysers:
             g = self.geysers[flat]
             g.faulty = action == "inject_fault"
@@ -207,7 +211,7 @@ class LiveBuilding:
         used_now = minutes > 0 and (prev.hour * 60 + prev.minute + prev.second / 60) < USE_AT_IST_MINUTE \
             <= (ist.hour * 60 + ist.minute + ist.second / 60)
         for flat, g in self.geysers.items():
-            g.step(want[flat], CONFIGURED_INLET_C, minutes)
+            g.step(want[flat], self.inlet_c, minutes)
             if used_now:                       # the morning's showers are over: tank refills with cold water
                 g.temp_c = min(g.temp_c, USE_DROP_TO_C)
                 g.satisfied = False
@@ -217,14 +221,20 @@ class LiveBuilding:
 
         if self.online:
             self.last_uncontrolled_kw = base + pump
-        building = {"timestamp": ts, "base_kw": base, "pump_kw": pump, "other_kw": 0.0, "source": "simulator"}
+        building = {"timestamp": ts, "base_kw": base, "pump_kw": pump, "other_kw": 0.0, "source": "simulator",
+                    "inlet_c": self.inlet_c}
         return telemetry, building
+
+    @property
+    def inlet_c(self) -> float:
+        return COLD_WAVE_INLET_C if self.cold_wave else CONFIGURED_INLET_C
 
     def building_now(self, now: datetime) -> dict:
         """Out-of-step BuildingLoad (pump switched): same base model, current pump state. `now` must be later
         than the last step's timestamp (to the second), or ingest discards it as an out-of-order message."""
         return {"timestamp": to_iso(now), "base_kw": base_kw_at(now, self.rng),
-                "pump_kw": PUMP_KW if self.pump_on else 0.0, "other_kw": 0.0, "source": "simulator"}
+                "pump_kw": PUMP_KW if self.pump_on else 0.0, "other_kw": 0.0, "source": "simulator",
+                "inlet_c": self.inlet_c}
 
 
 # ---------------- network ----------------
@@ -309,7 +319,7 @@ def run(args: argparse.Namespace) -> int:
                 action = building.on_demo(msg, sim_now())
                 if action:
                     print(f"demo: {action}{' ' + msg['flat_id'] if msg.get('flat_id') else ''}")
-                if action in ("pump_on", "pump_off") and building.online:
+                if action in ("pump_on", "pump_off", "cold_wave_on", "cold_wave_off") and building.online:
                     # D3: at once, stamped to the second so it is newer than this minute's step message
                     at = max(datetime.now(timezone.utc).replace(microsecond=0), sim_now() + timedelta(seconds=1))
                     net.publish("gridguard/building", building.building_now(at))

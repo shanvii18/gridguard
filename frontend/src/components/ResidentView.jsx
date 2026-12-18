@@ -22,6 +22,7 @@ function friendly(msg = '') {
   if (msg.includes('active requests')) return 'You already have 5 hot-water times saved. That is the most one flat can have.'
   if (msg.includes('opted out')) return 'GridGuard is switched off for your flat. Turn it on below to save hot-water times.'
   if (msg.includes('own flat')) return 'You can only see and change your own flat.'
+  if (msg.includes('already has an urgent')) return 'You already asked for urgent hot water. It is first in line; one urgent request at a time.'
   return msg
 }
 
@@ -149,7 +150,7 @@ function Hero({ data }) {
               <p className="lede">
                 {heating ? <><Flame style={{ width: 15, verticalAlign: -2, color: 'var(--heat)' }} /> Heating now. </> : null}
                 Geyser on {segs.map((s) => `${fmtTime(s.start)}–${fmtTime(s.end)}`).join(' and ')}
-                {segs.length > 1 ? ', split in two so the building stays within its power limit.' : '.'} About {Math.round(est.minutes)} min of heating, {est.kwh} units (kWh) of electricity.
+                {segs.length > 1 ? ', split in two so the building stays within its power limit.' : '.'} About {Math.round(est.minutes)} min of heating, {est.kwh} units (kWh) of electricity.{est.cold_wave ? ` Cold wave today: the water comes in colder (about ${est.inlet_c} °C), so heating takes longer and starts earlier (approximate).` : ''}
               </p>
             )}
             <Timeline segs={segs} ready={ready} />
@@ -176,8 +177,10 @@ function Controls({ data, onChanged, flatId }) {
     try {
       const ready = new Date(Date.now() + (Math.ceil(est.minutes) + 6) * 60000)
       ready.setSeconds(0, 0)
-      await api.createRequest({ ready_by: toUtcIso(ready), target_c: est.target_c, repeat_days: [], ...(flatId ? { flat_id: flatId } : {}) })
-      setMsg(`Asked for hot water by ${fmtTime(toUtcIso(ready))}. It starts now if the building has room; otherwise you'll see the earliest time above.`)
+      // P1 urgent hot water: first in line, but still only inside the building's 68 kW budget
+      await api.createRequest({ ready_by: toUtcIso(ready), target_c: est.target_c, repeat_days: [], priority: 'urgent',
+        ...(flatId ? { flat_id: flatId } : {}) })
+      setMsg(`Urgent: you're first in line for hot water by ${fmtTime(toUtcIso(ready))}. It starts now if the building has room; otherwise you'll see the earliest time above.`)
       setTimeout(onChanged, 1200)
     } catch (e) {
       setErr(friendly(e.message))
@@ -207,7 +210,7 @@ function Controls({ data, onChanged, flatId }) {
         <div data-tour="heat-now">
           <div className="eyebrow">Need it sooner?</div>
           <h2 style={{ marginTop: 6 }}>Heat now</h2>
-          <p className="muted small" style={{ margin: '6px 0 12px' }}>Starts straight away if the building has spare power. If not, you see the earliest time it can start. It never overloads the building.</p>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>Urgent: you go first in line. It starts straight away if the building has spare power; if not, you see the earliest time it can start. It never overloads the building.</p>
           <button className="btn primary" onClick={heatNow} disabled={!!busy || !managed}><Bolt style={{ width: 16 }} />{busy === 'heat' ? 'Asking…' : `Heat now (~${Math.round(est.minutes)} min)`}</button>
           {!managed && <p className="small muted" style={{ marginTop: 8 }}>Switch GridGuard on to use Heat now.</p>}
         </div>

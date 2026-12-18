@@ -235,13 +235,24 @@ class BuildingLoad(_Base):
     pump_kw: float
     other_kw: float
     source: str
+    # Decision D8 (P1 cold-wave adjustment): optional estimate of the cold-water inlet temperature, from one
+    # building-level reading. Approximate. Missing = the configured inlet (12 °C) is used.
+    inlet_c: float | None = None
 
     @classmethod
     def from_dict(cls, d: Mapping[str, Any]) -> "BuildingLoad":
         _require(d, "timestamp", "base_kw", "pump_kw", "other_kw", "source")
         parse_utc(d["timestamp"], "timestamp")
+        inlet = d.get("inlet_c")
         return cls(d["timestamp"], _num(d["base_kw"], "base_kw", 0, 500), _num(d["pump_kw"], "pump_kw", 0, 100),
-                   _num(d["other_kw"], "other_kw", 0, 500), _enum(d["source"], "source", TELEMETRY_SOURCES))
+                   _num(d["other_kw"], "other_kw", 0, 500), _enum(d["source"], "source", TELEMETRY_SOURCES),
+                   None if inlet is None else _num(inlet, "inlet_c", -5, 40))
+
+    def to_dict(self) -> dict[str, Any]:
+        out = asdict(self)
+        if out["inlet_c"] is None:
+            del out["inlet_c"]
+        return out
 
     @property
     def uncontrolled_kw(self) -> float:
@@ -263,5 +274,6 @@ def plan_command(flat_id: str, version: int, valid_until: str, plans: list["Plan
 
 # Admin POST /demo → topic gridguard/demo (simulator listens). "replan" is handled in the cloud.
 DEMO_ACTIONS = {"pump_on", "pump_off", "inject_fault", "clear_fault",
-                "cloud_disconnect", "cloud_reconnect", "replan"}
+                "cloud_disconnect", "cloud_reconnect", "replan",
+                "cold_wave_on", "cold_wave_off"}                    # D8: simulated cold inlet water (P1)
 DEMO_ACTIONS_NEED_FLAT = {"inject_fault", "clear_fault"}

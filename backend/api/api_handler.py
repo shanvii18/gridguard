@@ -39,6 +39,8 @@ log = logging.getLogger()
 log.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 INLET_C = float(os.environ.get("DEFAULT_INLET_C", "12"))
+URGENT_MAX_HOURS = 3       # P1 urgent hot water window
+COLD_WAVE_DELTA_C = 3.0   # D8: inlet at least this much colder than configured counts as a cold wave
 DEFAULT_TARGET_C = float(os.environ.get("DEFAULT_TARGET_C", "55"))
 MAX_ACTIVE_REQUESTS = int(os.environ.get("MAX_ACTIVE_REQUESTS_PER_FLAT", "5"))
 MAX_BODY_BYTES = 4096
@@ -137,9 +139,8 @@ def _latest_plan(flat_id: str) -> dict[str, Any] | None:
 READY_HOLD_H = 3   # a finished plan counts as "hot water ready" for this long
 
 
-def _twin_plan(flat_id: str, now: datetime) -> dict[str, Any]:
+def _twin_plan(plan: dict[str, Any] | None, now: datetime) -> dict[str, Any]:
     """Small plan summary for one twin window: next heating start, ready (all heating done), or ETA."""
-    plan = _latest_plan(flat_id)
     if not plan:
         return {"next": None, "ready": False, "eta": None}
     now_iso = to_iso(now)
@@ -160,8 +161,16 @@ def _building_now() -> dict[str, Any] | None:
     if not b:
         return None
     bl = BuildingLoad.from_dict(aws.from_ddb(b))
+    inlet = bl.inlet_c if bl.inlet_c is not None else INLET_C
     return {**bl.to_dict(), "uncontrolled_kw": round(bl.uncontrolled_kw, 2),
-            "headroom_kw": round(max(0.0, PLANNING_BUDGET_KW - bl.uncontrolled_kw), 2)}
+            "headroom_kw": round(max(0.0, PLANNING_BUDGET_KW - bl.uncontrolled_kw), 2),
+            # D8 (P1): inlet estimate in use, and whether it counts as a cold wave (approximate)
+            "inlet_c": inlet, "cold_wave": inlet <= INLET_C - COLD_WAVE_DELTA_C}
+
+
+def _inlet_now() -> float:
+    b = aws.latest_item("telemetry", "flat_id", BUILDING_ID)
+    return float(b["inlet_c"]) if b and b.get("inlet_c") is not None else INLET_C
 
 
 # ---------- routes ----------
@@ -179,8 +188,18 @@ def post_requests(event, who):
     device = _device(flat_id)
     if device.mode == "opt_out":
         raise HttpError(409, "this flat has opted out of GridGuard scheduling")
-    if len(_active_requests(flat_id, now)) >= MAX_ACTIVE_REQUESTS:
+    active = _active_requests(flat_id, now)
+    if len(active) >= MAX_ACTIVE_REQUESTS:
         raise HttpError(429, f"at most {MAX_ACTIVE_REQUESTS} active requests per flat")
+    if req.priority == "urgent":
+        # P1 urgent hot water: one-off only, one at a time, within the next 3 h. It goes first in line but
+        # still only inside the 68 kW budget (never bypassed).
+        if req.repeat_days:
+            raise HttpError(400, "urgent hot water is for one-off requests, not routines")
+        if ready > now + timedelta(hours=URGENT_MAX_HOURS):
+            raise HttpError(400, f"urgent hot water must be needed within {URGENT_MAX_HOURS} hours")
+        if any(a.get("priority") == "urgent" and not a.get("repeat_days") for a in active):
+            raise HttpError(429, "this flat already has an urgent request")
     aws.table("requests").put_item(Item=aws.to_ddb(req.to_dict()))
     aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "new_request", "flat_id": flat_id})
     return _resp(201, {"request": req.to_dict(), "status": "scheduling"})
@@ -194,11 +213,13 @@ def get_my_plan(event, who):
     t = aws.latest_item("telemetry", "flat_id", flat_id)
     alert = aws.table("alerts").get_item(Key={"flat_id": flat_id, "alert_key": "OPEN"}).get("Item")
     target = float(requests[0]["target_c"]) if requests else float(os.environ.get("DEFAULT_TARGET_C", "55"))
+    inlet = _inlet_now()   # D8: a cold wave lengthens heating (approximate)
     estimate = {  # playbook #07 heating calculator, same equation as the scheduler
-        "tank_l": device.tank_l, "rated_kw": device.rated_kw, "inlet_c": INLET_C, "target_c": target,
+        "tank_l": device.tank_l, "rated_kw": device.rated_kw, "inlet_c": inlet, "target_c": target,
         "loss_factor": DEFAULT_LOSS_FACTOR,
-        "minutes": round(heating_time_s(device.tank_l, INLET_C, target, device.rated_kw) / 60, 1),
-        "kwh": round(ideal_energy_kwh(device.tank_l, INLET_C, target) * DEFAULT_LOSS_FACTOR, 2),
+        "minutes": round(heating_time_s(device.tank_l, inlet, target, device.rated_kw) / 60, 1),
+        "kwh": round(ideal_energy_kwh(device.tank_l, inlet, target) * DEFAULT_LOSS_FACTOR, 2),
+        "cold_wave": inlet <= INLET_C - COLD_WAVE_DELTA_C,
     }
     return _resp(200, {
         "flat_id": flat_id, "device": device.to_dict(), "plan": _latest_plan(flat_id), "requests": requests,
@@ -228,22 +249,31 @@ def get_metrics(event, who):
             KeyConditionExpression="flat_id = :p AND #t >= :since", ExpressionAttributeNames={"#t": "timestamp"},
             ExpressionAttributeValues={":p": pk, ":since": since_iso}).get("Items", [])]
 
-    flat_rows, twin = {}, []
+    inlet = _inlet_now()
+    flat_rows, twin, scheduled, unmanaged_kw = {}, [], [], 0.0
     for d in sorted(devices, key=lambda d: d.flat_id):
         rows = rows_since(d.flat_id)
         flat_rows[d.flat_id] = rows
         last = max(rows, key=lambda r: r["timestamp"]) if rows else None
+        plan = _latest_plan(d.flat_id)
         twin.append({"flat_id": d.flat_id, "mode": d.mode, "plan_version": d.plan_version,
                      "tank_l": d.tank_l, "rated_kw": d.rated_kw,
                      "state": last["state"] if last else "no_data", "kw": last["kw"] if last else 0.0,
                      "last_seen": last["timestamp"] if last else None, "alert": d.flat_id in alert_flats,
                      # for the live fault demo: this cycle's energy vs the D1 threshold at the default target
                      "energy_kwh": last.get("energy_kwh", 0.0) if last else 0.0,
-                     "threshold_kwh": round(threshold_kwh(d.tank_l, INLET_C, DEFAULT_TARGET_C), 2),
+                     "threshold_kwh": round(threshold_kwh(d.tank_l, inlet, DEFAULT_TARGET_C), 2),
                      # for the twin colours: ready (heated, plan done), next start (blue line), ETA (delayed)
-                     "plan": _twin_plan(d.flat_id, now)})
-    out.update(open_alerts=alerts, twin=twin,
-               load_trace=mv.load_trace(flat_rows, rows_since(BUILDING_ID), since, now))
+                     "plan": _twin_plan(plan, now)})
+        if d.mode == "managed":
+            scheduled += [(parse_utc(sg["start"], "start"), parse_utc(sg["end"], "end"), d.rated_kw)
+                          for sg in (plan or {}).get("segments", []) if sg["status"] in ("scheduled", "active")]
+        if last and (d.mode == "opt_out" or last["state"] == "override"):
+            unmanaged_kw += float(last["kw"])
+    trace = mv.load_trace(flat_rows, rows_since(BUILDING_ID), since, now)
+    out.update(open_alerts=alerts, twin=twin, load_trace=trace,
+               # P1 predictive overload (heuristic label): next 15 / 30 min
+               forecast=mv.predict_overload(trace, scheduled, unmanaged_kw, now, PLANNING_BUDGET_KW))
     if _query(event).get("report") in ("1", "true"):
         out["report"] = report.generate(report.build_facts(summary, alerts, PLANNING_BUDGET_KW, CEILING_KW, TARIFF))
     return _resp(200, out)

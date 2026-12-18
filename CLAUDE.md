@@ -38,7 +38,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | H | Amplify Hosting live link (no DEMO banner) | ✅ | ✅ | ✅ | `main.<id>.amplifyapp.com` shows live data |
 | V | Video ≤ 2:55 (script below) | ⬜ | — | ⬜ | unlisted YouTube link opens signed-out |
 | W | Writeup + README | draft (`docs/writeup.md`) | — | ⬜ | submitted |
-| P1 | Predictive overload / urgent hot water / cold-wave | ⬜ | ⬜ | ⬜ | **only after P0 freeze** |
+| P1 | Predictive overload / urgent hot water / cold-wave | ✅ | ⬜ | ⬜ | Started Dec 18 on Shanvi's call (all P0 accepted on AWS). Urgent "Heat now" first in line, never over 68 kW · Cold wave button → longer heat-ups start earlier · "Overload risk in ~N min (heuristic)" line on admin. See D8 |
 
 **AWS working rules (Shanvi's, binding for every session):** one shared AWS account (Shanvi's, us-east-1). Each member uses **their own IAM user** in it as the CLI `default` profile (Shanvi: `shanvi`; Manas: the IAM user Shanvi created for him). If the session/keys expire, ask the person on slot to run `aws login` (or `aws configure`). Free plan only, never suggest upgrades or touch billing. **Standing approval (Shanvi, Dec 17):** routine commands need **no per-command approval**: `git pull/commit/push` (no force), tests, `sam build`/`sam deploy` (still show the changeset list in chat before executing it), read-only `aws` commands, `scripts/*.py`, and simulator runs ≤ 10 min. Just say in one line what you ran and its cost note. Still **ask first** for: anything that deletes/destroys/overwrites, anything that costs money, a brand-new AWS service, or a simulator run longer than 10 min. `.claude/settings.json` (committed) allows these commands without prompts and blocks delete/force-push. Call `aws`/`sam` by name, not by full path, so the allow rules match. Never print or commit credentials. Names start with `gridguard-`. Never delete/destroy/overwrite anything in AWS or git (no `delete-*`, no force push) without a separate explicit ask. No EC2/NAT/RDS/Bedrock or Marketplace subscriptions/provisioned capacity; DynamoDB on-demand; Lambda memory ≤ 256 MB; ≤ 50 IoT things. Don't leave the simulator running unattended (updates every 20 s ≈ 220k messages and Lambda calls a day); live runs are 10 min max unless Shanvi asks. The simulator's demo fault fast-forward (on by default) starts an injected fault 1 min short of the alert threshold; the admin UI labels it.
 
@@ -157,7 +157,7 @@ Telemetry `energy_kwh` = energy used in the **current heating cycle** (resets ea
 
 **Agreed addition, Alert (Decision D2):** `flat_id, type, status, opened_at, last_seen, energy_kwh, threshold_kwh, kw, message, resolved_at`. type `suspected_stuck_thermostat`, status `open|resolved`.
 
-**Agreed addition, BuildingLoad (Decision D3):** `timestamp, base_kw, pump_kw, other_kw, source`. Stored in Telemetry under `flat_id = "BUILDING"`.
+**Agreed addition, BuildingLoad (Decision D3):** `timestamp, base_kw, pump_kw, other_kw, source`, plus optional `inlet_c` (D8). Stored in Telemetry under `flat_id = "BUILDING"`.
 
 **MQTT topics** (simulator client IDs must start with `gridguard-sim-`):
 | Topic | Direction | Payload |
@@ -165,7 +165,7 @@ Telemetry `energy_kwh` = energy used in the **current heating cycle** (resets ea
 | `gridguard/telemetry/{flat_id}` | simulator → cloud | Telemetry |
 | `gridguard/building` | simulator → cloud | BuildingLoad (publish every step **and** immediately when the pump switches) |
 | `gridguard/cmd/{flat_id}` | cloud → simulator | `{flat_id, version, valid_until, issued_at, mode, segments:[{start,end,status}]}` (`mode` = D6): cache it; reject a version lower than the one held (stale command); heat only inside segments; after `valid_until` with no newer plan, defer unplanned heating (playbook slide 09) |
-| `gridguard/demo` | cloud → simulator | `{action, issued_at, flat_id?}`; actions `pump_on, pump_off, inject_fault, clear_fault, cloud_disconnect, cloud_reconnect` (`replan` is handled in the cloud) |
+| `gridguard/demo` | cloud → simulator | `{action, issued_at, flat_id?}`; actions `pump_on, pump_off, inject_fault, clear_fault, cloud_disconnect, cloud_reconnect, cold_wave_on, cold_wave_off` (D8) (`replan` is handled in the cloud) |
 
 **API** (HTTP API + Cognito ID token in `Authorization`; groups `admin` / `resident`, residents carry `custom:flat_id`):
 | Route | Who | Returns |
@@ -244,6 +244,12 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Window per request = [ready-by − 90 min, ready-by − 5 min]. The playbook's "latest feasible slot ends 5 min before deadline" is treated as the bound. Packing everyone at the bound left no slack, so any load rise made flats late.
 - Measured on 12 seeded mornings: latest-slot packing 78 % on time / 0.5 min > 68 kW; earliest-in-window 99 % / 0.1 min. Switch for experiments: env `GRIDGUARD_PLACEMENT=late`.
 - Also: when the measured load at a tick is already above budget, locked plans of the flats with the most slack are paused first (playbook "pause eligible heating"). Each re-placed plan keeps a history segment so heating already done is not counted twice.
+
+**D8 (Dec 18, Shanvi): P1 built after all P0 features passed on AWS.**
+- **Urgent hot water:** `priority: "urgent"` (already in the contract). One-off only, needed within 3 h, one at a time per flat (API 400/429). The scheduler places urgent jobs first and pauses them last, but only inside free capacity: the 68 kW budget is never bypassed (infeasible → ETA). The resident "Heat now" button sends urgent.
+- **Cold-wave adjustment (approximate):** `BuildingLoad.inlet_c` is an optional building-level estimate of the cold-water inlet. The scheduler uses it for heating time (colder → longer → earlier start), the ingest fault rule uses it (removes the D1 cold-inlet limit), and the resident estimate shows it. Ingest replans when it changes by ≥ 2 °C. Demo: `cold_wave_on/off` drops the simulated inlet 12 → 6 °C. Labelled "approximate" in the UI.
+- **Predictive overload (heuristic label):** `GET /metrics` (admin) adds `forecast`: uncontrolled load (base + pump + other) follows its last-15-min trend (change capped at ±5 kW) + geysers already planned at that time + opted-out/override geysers drawing now, at +15 and +30 min; `risk` = above 68 kW. Code `backend/api/metrics_view.py::predict_overload`. Not a trained model.
+- Tests: `tests/test_p1.py` (18).
 
 **Benchmark result (100 seeded mornings × 50 flats, `simulator/benchmark.py`, modelled):** GridGuard avg peak 67.4 kW (worst 70.6) vs unmanaged 80.3 (96.3) and timers 82.2 (100.4); mornings above the 72 kW ceiling 0 vs 95 vs 95; on time 99.1 % vs 76.7 % vs 99.1 %; D1 false alarms 0; stuck thermostat detected 8.3 min (15 L) / 13.5 min (25 L) after a healthy cycle would end. Assumptions are at the top of `simulator/model.py` (pump 5 kW, base 22 kW + 9 kW morning bump, 1 kW forecast margin, ready-by clusters 06:45 / 07:30).
 

@@ -93,6 +93,20 @@ function Report() {
   )
 }
 
+/** P1 predictive overload: a heuristic look 15 and 30 min ahead (load trend + heating already planned). */
+function Forecast({ f, stale }) {
+  if (!f?.available || stale) return null
+  const p = f.points || []
+  return (
+    <div className={`forecast ${f.risk ? 'risk' : ''}`}>
+      <span className="fc-title">{f.risk ? `Overload risk in ~${f.risk_in_min} min` : 'No overload expected'}</span>
+      <span className="fc-pts">{p.map((x) => <span key={x.in_min} className={x.over ? 'over' : ''}>+{x.in_min} min <b className="mono">{x.kw} kW</b></span>)}</span>
+      <span className="fc-tag">heuristic</span>
+      {f.risk && <span className="fc-note">GridGuard will hold back unstarted heating to stay under {f.budget_kw} kW.</span>}
+    </div>
+  )
+}
+
 const HINT = {
   pump_on: 'adds 5 kW of uncontrolled load; watch the pump house and the scheduler make room',
   pump_off: 'gives the 5 kW back to the geysers',
@@ -101,6 +115,8 @@ const HINT = {
   clear_fault: 'the thermostat works again; the alert closes when the geyser goes idle',
   cloud_disconnect: 'the building loses its internet link and runs on cached plans',
   cloud_reconnect: 'the building syncs again and the cloud replans',
+  cold_wave_on: 'inlet water drops to about 6 °C: every heat-up takes longer, so GridGuard starts earlier',
+  cold_wave_off: 'inlet water back to 12 °C',
 }
 
 function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
@@ -147,6 +163,9 @@ function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Connectivity</div>
           <div className="row">{b('cloud_disconnect', 'Cut internet')}{b('cloud_reconnect', 'Restore internet')}</div>
           <p className="tiny dim" style={{ margin: '6px 0 0' }}>Without internet, each geyser follows the plan it already saved, so no new peak appears.</p></div>
+        <div><div className="eyebrow" style={{ marginBottom: 8 }}>Weather</div>
+          <div className="row">{b('cold_wave_on', 'Cold wave')}{b('cold_wave_off', 'Cold wave over')}</div>
+          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Colder inlet water means longer heat-ups, so GridGuard starts earlier. The inlet figure is approximate.</p></div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {run ? <ActionFeed run={run} onClose={() => setRun(null)} /> : (
@@ -239,6 +258,8 @@ export default function AdminView() {
             {building && <p className="muted small" style={{ margin: '8px 0 0' }}>
               Geysers may use up to <b className="mono">{building.headroom_kw} kW</b> right now: {limits.planning_budget_kw} kW budget − {building.base_kw} kW base − {building.pump_kw} kW pump.
             </p>}
+            <Forecast f={data.forecast} stale={stale} />
+            {building?.cold_wave && !stale && <p className="cold-chip">Cold wave · inlet ≈ {building.inlet_c} °C · heat-ups take longer, so heating starts earlier <span className="dim">(approximate)</span></p>}
           </div>
           {latest && (
             <Meter budget={limits.planning_budget_kw} ceiling={limits.ceiling_kw} parts={[

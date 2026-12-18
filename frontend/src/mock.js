@@ -5,7 +5,7 @@ import { nextIstOccurrence, toUtcIso } from './time'
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
 const OPT_OUT = new Set(['F13', 'F37'])
 const state = {
-  pump: false, fault: null, faultAt: 0, requests: [], disconnected: false, discAt: 0, mode: {}, bumps: {},
+  pump: false, coldWave: false, fault: null, faultAt: 0, requests: [], disconnected: false, discAt: 0, mode: {}, bumps: {},
   residents: [
     { username: 'u-ravi', name: 'Ravi Kumar', email: 'ravi@gridguard.demo', email_verified: true, requested_flat: 'F12', flat_id: '', status: 'CONFIRMED', enabled: true, created_at: '2026-12-17T09:12:00Z', role: 'pending' },
     { username: 'u-meera', name: 'Meera Iyer', email: 'meera@gridguard.demo', email_verified: true, requested_flat: 'F31', flat_id: '', status: 'CONFIRMED', enabled: true, created_at: '2026-12-17T10:40:00Z', role: 'pending' },
@@ -54,6 +54,17 @@ function twin(geysersKw) {
       threshold_kwh: threshold, alert: state.fault === f && faultEnergy() > threshold,
       plan: mockPlan(st, i, k) }
   })
+}
+
+// Demo-mode P1 forecast (heuristic): with the pump on the next 15 min run close to the budget.
+function mockForecast(last) {
+  const at = (m) => toUtcIso(new Date(Date.now() + m * 60000))
+  const k15 = +(last.total_kw + (state.pump ? 4.2 : 1.1) + (state.coldWave ? 1.8 : 0)).toFixed(1)
+  const k30 = +(k15 - 2.4).toFixed(1)
+  const pts = [{ in_min: 15, at: at(15), kw: k15, over: k15 > 68 }, { in_min: 30, at: at(30), kw: k30, over: k30 > 68 }]
+  const first = pts.find((p) => p.over)
+  return { available: true, label: 'heuristic', budget_kw: 68, points: pts, risk: !!first, risk_in_min: first ? first.in_min : null,
+    peak_kw: Math.max(k15, k30) }
 }
 
 // Demo-mode plan summary so every twin colour shows: idle flats that already heated are "ready",
@@ -114,7 +125,8 @@ export async function mockApi(method, path, body, session) {
   const tr = trace()
   const last = tr[tr.length - 1]
   const building = { timestamp: seenAt(), base_kw: last.base_kw, pump_kw: last.pump_kw, other_kw: 0, source: 'simulator',
-    uncontrolled_kw: +(last.base_kw + last.pump_kw).toFixed(2), headroom_kw: +(68 - last.base_kw - last.pump_kw).toFixed(2) }
+    uncontrolled_kw: +(last.base_kw + last.pump_kw).toFixed(2), headroom_kw: +(68 - last.base_kw - last.pump_kw).toFixed(2),
+    inlet_c: state.coldWave ? 6 : 12, cold_wave: state.coldWave }
   const now = Date.now()
 
   if (method === 'GET' && route === '/metrics') {
@@ -124,7 +136,7 @@ export async function mockApi(method, path, body, session) {
     const alerts = tw.filter((t) => t.alert).map((t) => ({ flat_id: t.flat_id, type: 'suspected_stuck_thermostat', status: 'open',
       opened_at: toUtcIso(new Date(state.faultAt + 38000)), last_seen: seenAt(), energy_kwh: t.energy_kwh,
       threshold_kwh: t.threshold_kwh, kw: 2, message: `Cycle energy ${t.energy_kwh} kWh exceeds ${t.threshold_kwh} kWh (1.3× physics model) while drawing 2.00 kW of 2.0 kW rated: suspected stuck thermostat` }))
-    Object.assign(out, { open_alerts: alerts, twin: tw, load_trace: tr })
+    Object.assign(out, { open_alerts: alerts, twin: tw, load_trace: tr, forecast: mockForecast(last) })
     if (qs?.includes('report=1')) {
       out.report = { source: 'template', fallback_reason: 'mock mode', bullets: [
         'Across 100 seeded mornings, GridGuard peak averaged 67.4 kW vs 80.3 kW unmanaged and 82.2 kW with individual timers (worst 70.6 kW vs 72 kW ceiling).',
@@ -150,7 +162,9 @@ export async function mockApi(method, path, body, session) {
       status: { flat_id: flat, timestamp: toUtcIso(new Date()), kw: heatingNow ? 2 : 0, state: heatingNow ? 'heating' : 'queued',
         energy_kwh: +(0.94 * doneFrac).toFixed(3), source: 'simulator' },
       alert: state.fault === flat ? { flat_id: flat, status: 'open' } : null,
-      heating_estimate: { tank_l: 15, rated_kw: 2, inlet_c: 12, target_c: 55, loss_factor: 1.25, minutes: 28.1, kwh: 0.94 },
+      heating_estimate: state.coldWave
+        ? { tank_l: 15, rated_kw: 2, inlet_c: 6, target_c: 55, loss_factor: 1.25, minutes: 32.0, kwh: 1.07, cold_wave: true }
+        : { tank_l: 15, rated_kw: 2, inlet_c: 12, target_c: 55, loss_factor: 1.25, minutes: 28.1, kwh: 0.94, cold_wave: false },
     })
   }
   if (method === 'POST' && route === '/requests') {
@@ -172,6 +186,8 @@ export async function mockApi(method, path, body, session) {
     if (state.disconnected && a !== 'cloud_reconnect' && a !== 'replan') return delay({ accepted: a })   // the building can't hear it
     if (a === 'pump_on') { state.pump = true; bumpPlans(6) }
     if (a === 'pump_off') { state.pump = false; bumpPlans(4) }
+    if (a === 'cold_wave_on') { state.coldWave = true; bumpPlans(8) }
+    if (a === 'cold_wave_off') { state.coldWave = false; bumpPlans(4) }
     if (a === 'replan') bumpPlans(3)
     if (a === 'inject_fault') { state.fault = body.flat_id; state.faultAt = Date.now() }
     if (a === 'clear_fault') state.fault = null

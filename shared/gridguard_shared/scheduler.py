@@ -132,6 +132,7 @@ class _Job:
     done: int            # slots already heated for this deadline
     debt: float
     tiebreak: str
+    urgent: bool = False  # P1 urgent hot water: placed first, never over budget
 
 
 def _runs(slots: list[int]) -> list[tuple[int, int]]:
@@ -274,10 +275,10 @@ def plan_building(inp: SchedulerInput) -> dict[str, list[Segment]]:
                 cands.append(overdue_deadline(r, now))     # still owed hot water for a passed deadline
             for dl in cands:
                 if dl and (best is None or dl < best[0]):
-                    best = (dl, r.target_c)
+                    best = (dl, r.target_c, r.priority == "urgent")
         if not best:
             continue
-        deadline, target = best
+        deadline, target, urgent = best
         need = heating_slots(dev, target, inp.inlet_c)
         # Credit heating already done for this deadline: plan segments (including the history segment the
         # scheduler keeps in every re-placed plan) that ran inside [deadline − lookback, ETA search end).
@@ -288,7 +289,7 @@ def plan_building(inp: SchedulerInput) -> dict[str, list[Segment]]:
             if p.status != "cancelled" and window_start <= ps < deadline + timedelta(hours=ETA_SEARCH_HOURS):
                 done += max(0, int((min(pe, t0) - ps) / SLOT))
         tb = hashlib.sha256(f"{fid}|{deadline.date()}".encode()).hexdigest()   # rotates who waits
-        jobs.append(_Job(dev, deadline, target, max(0, need - done), done, inp.delay_debt.get(fid, 0.0), tb))
+        jobs.append(_Job(dev, deadline, target, max(0, need - done), done, inp.delay_debt.get(fid, 0.0), tb, urgent))
 
     latest = max([j.deadline for j in jobs], default=now) + timedelta(hours=ETA_SEARCH_HOURS)
     horizon = int((latest - t0) / SLOT) + 2
@@ -316,6 +317,8 @@ def plan_building(inp: SchedulerInput) -> dict[str, list[Segment]]:
     if locked and cap.free[0] < -1e-9:
         def slack(fid):
             j = job_by_flat.get(fid)
+            if j and j.urgent:
+                return float("-inf")       # P1 urgent hot water is paused last
             return (j.deadline - now) / SLOT - j.need if j else float("inf")
         for fid in sorted(locked, key=slack, reverse=True):
             if cap.free[0] >= -1e-9:
@@ -324,8 +327,9 @@ def plan_building(inp: SchedulerInput) -> dict[str, list[Segment]]:
                 cap.take(locked.pop(fid), -managed[fid].rated_kw)
     planned |= set(locked)
 
-    # 2) EDF, then prior delay debt (larger first), then a daily rotating tiebreak.
-    jobs.sort(key=lambda j: (j.deadline, -j.debt, j.tiebreak))
+    # 2) P1 urgent hot water first (still only inside free capacity: the budget is never bypassed),
+    #    then EDF, then prior delay debt (larger first), then a daily rotating tiebreak.
+    jobs.sort(key=lambda j: (not j.urgent, j.deadline, -j.debt, j.tiebreak))
     for j in jobs:
         fid, kw = j.device.flat_id, j.device.rated_kw
         if fid in planned:

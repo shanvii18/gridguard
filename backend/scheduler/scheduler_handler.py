@@ -76,7 +76,9 @@ def load_state(now: datetime, reason: str) -> scheduler.SchedulerInput:
                 (Plan.from_dict(aws.from_ddb(r)) for r in rows if int(r["version"]) == top), key=lambda p: p.start)
     return scheduler.SchedulerInput(now=scheduler.to_iso(now), reason=reason, devices=devices,
                                     requests=requests, building=building, telemetry=telemetry,
-                                    current_plans=current_plans)
+                                    current_plans=current_plans,
+                                    # D8 (P1 cold wave): colder inlet → longer heating → earlier start
+                                    **({"inlet_c": building.inlet_c} if building and building.inlet_c is not None else {}))
 
 
 def _apply(flat_id: str, segments: list[scheduler.Segment], device: Device, issued_at: str,

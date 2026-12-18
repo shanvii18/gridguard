@@ -81,5 +81,33 @@ def load_trace(flat_rows: dict[str, list[dict[str, Any]]], building_rows: list[d
     return out
 
 
+def predict_overload(trace: list[dict[str, Any]], scheduled: list[tuple[datetime, datetime, float]],
+                     unmanaged_kw: float, now: datetime, budget_kw: float,
+                     horizons_min: tuple[int, ...] = (15, 30)) -> dict[str, Any]:
+    """P1 predictive overload. HEURISTIC, not a forecast model: the uncontrolled load (base + pump + other)
+    follows its trend over the last 15 min (linear, change capped at ±5 kW), plus the geysers already planned
+    for that time, plus opted-out/override geysers drawing power now. Risk = above the planning budget."""
+    pts = [(datetime.strptime(b["t"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc),
+            b["base_kw"] + b["pump_kw"] + b["other_kw"]) for b in trace if b.get("total_kw") is not None]
+    if not pts:
+        return {"available": False, "label": "heuristic"}
+    recent = [p for p in pts if p[0] >= pts[-1][0] - timedelta(minutes=15)]
+    t_last, u_last = recent[-1]
+    slope = 0.0   # kW per minute
+    if len(recent) >= 2 and recent[-1][0] > recent[0][0]:
+        slope = (recent[-1][1] - recent[0][1]) / ((recent[-1][0] - recent[0][0]).total_seconds() / 60)
+    points = []
+    for h in horizons_min:
+        at = now + timedelta(minutes=h)
+        trend = max(-5.0, min(5.0, slope * (at - t_last).total_seconds() / 60))
+        planned = sum(kw for s, e, kw in scheduled if s <= at < e)
+        kw = _r(u_last + trend + planned + unmanaged_kw, 1)
+        points.append({"in_min": h, "at": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "kw": kw, "over": kw > budget_kw})
+    first = next((p for p in points if p["over"]), None)
+    return {"available": True, "label": "heuristic", "budget_kw": budget_kw, "points": points,
+            "risk": first is not None, "risk_in_min": first["in_min"] if first else None,
+            "peak_kw": max(p["kw"] for p in points)}
+
+
 def utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(microsecond=0)
