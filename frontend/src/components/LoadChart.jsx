@@ -40,7 +40,7 @@ export default function LoadChart({ trace, budgetKw, ceilingKw, stale = false, s
           <h2 style={{ marginTop: 6 }}>Building load over time (kW, simulated)</h2>
           <div className="sub">Geysers fill only the space under the {budgetKw} kW budget. {ceilingKw} kW is the supply ceiling.{peak != null && <> Peak in this window: <b className="num">{peak} kW</b>.</>}</div>
         </div>
-        <button className="btn link nowrap" onClick={() => setTable((t) => !t)}>{table ? 'Show chart' : 'Show as table'}</button>
+        {data.length > 0 && <button className="btn link nowrap" onClick={() => setTable((t) => !t)}>{table ? 'Show chart' : 'Show as table'}</button>}
       </div>
       {data.length === 0 ? (
         <p className="muted">No building readings in the last 2 hours. The chart fills in as soon as the live feed resumes.</p>
