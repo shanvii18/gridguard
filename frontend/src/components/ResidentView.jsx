@@ -237,7 +237,7 @@ function Controls({ data, onChanged, flatId }) {
         <div data-tour="heat-now">
           <div className="eyebrow">Need it sooner?</div>
           <h2 style={{ marginTop: 6 }}>Heat now</h2>
-          <p className="muted small" style={{ margin: '6px 0 12px' }}>Urgent: you go first in line. It starts straight away if the building has spare power; if not, you see the earliest time it can start. It never overloads the building.</p>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>Urgent: you go first in line. It starts straight away if the building has spare power; if not, you see the earliest time it can start.</p>
           <div className="row">
             <button className="btn primary" onClick={() => heatNow('full')} disabled={!!busy || !managed || !!away}><Bolt style={{ width: 16 }} />{busy === 'heat' ? 'Asking…' : `Full hot · ~${Math.round(minutesFor(est, 55))} min`}</button>
             <button className="btn" onClick={() => heatNow('quick')} disabled={!!busy || !managed || !!away}>{`Quick warm · ~${Math.round(minutesFor(est, 40))} min`}</button>
@@ -267,7 +267,8 @@ function Controls({ data, onChanged, flatId }) {
 /** P2 vacation mode (D9): no heating until the date you pick; your saved times start again after. */
 function Vacation({ away, flatId, busy, setBusy, setMsg, setErr, onChanged }) {
   const ask = useConfirm()
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  // Tomorrow's date in IST (toISOString is UTC: just after midnight IST it would still give today)
+  const tomorrow = new Date(Date.now() + 86400000 + 5.5 * 3600000).toISOString().slice(0, 10)
   const [day, setDay] = useState(tomorrow)
   async function save(until) {
     if (!(await ask(until ? `Start vacation mode until ${fmtDate(until)}: no heating until then.` : 'End vacation mode now.'))) return
@@ -422,7 +423,7 @@ function RequestForm({ onCreated, disabled, flatId }) {
     <section className="panel" data-tour="request-form">
       <div className="eyebrow">Smart pre-heat</div>
       <h2 style={{ marginTop: 6 }}>When do you need hot water?</h2>
-      <p className="muted small" style={{ marginTop: 4 }}>You choose when you need it. GridGuard switches your geyser on at the right time, so your water is hot and the building never overloads.</p>
+      <p className="muted small" style={{ marginTop: 4 }}>You choose when you need it. GridGuard switches your geyser on at the right time.</p>
       <form onSubmit={submit} style={{ display: 'grid', gap: 16, marginTop: 14 }}>
         <label className="field"><span className="label">Ready by (IST)</span>
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
@@ -456,6 +457,10 @@ export default function ResidentView({ name, flatId }) {
   const { data: metrics } = usePoll(() => api.metrics(false), 30000)
   const tariff = metrics?.limits?.tariff_inr_per_kwh
 
+  // The building reading may be old when the live feed is paused: say so, never show it as "right now".
+  const bAt = metrics?.building?.timestamp
+  const bAge = bAt ? (Date.now() - Date.parse(bAt)) / 1000 : Infinity
+  const bOld = bAge > 120, bGone = bAge > 7200
   return (
     <ConfirmProvider flatId={flatId}>
     <main>
@@ -488,9 +493,9 @@ export default function ResidentView({ name, flatId }) {
             <div className="stack">
               <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} flatId={flatId} />
               {metrics?.building && (
-                <PowerRing title="Your building right now" budget={metrics.limits.planning_budget_kw} ceiling={metrics.limits.ceiling_kw}
+                <PowerRing title={bGone ? `No recent building reading · last one at ${fmtTime(bAt)} IST` : bOld ? `Your building · last reading ${fmtTime(bAt)} IST` : 'Your building right now'} budget={metrics.limits.planning_budget_kw} ceiling={metrics.limits.ceiling_kw}
                   centerLabel="kW of shared use"
-                  parts={[
+                  parts={bGone ? [] : [
                     { label: 'Lifts, lights, common areas', kw: metrics.building.base_kw ?? 0, color: SERIES_COLORS.base, keep: true },
                     { label: 'Water pump', kw: metrics.building.pump_kw ?? 0, color: SERIES_COLORS.pump, keep: true },
                     { label: 'Other building loads', kw: metrics.building.other_kw ?? 0, color: '#b39ddb' },
