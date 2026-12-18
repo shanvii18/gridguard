@@ -10,6 +10,8 @@ import Tower, { TowerLegend, LABEL, cls as twinClass, twinCounts } from './Tower
 import { Bolt, Flame } from './icons'
 import { Skeleton, StateBox } from './States'
 import PowerRing from './PowerRing'
+import UnderTheHood from './UnderTheHood'
+import TryThis from './TryThis'
 
 const TABS = [['live', 'Live'], ['manage', 'Manage'], ['insights', 'Insights']]
 const PAUSE_SECONDS = 300   // no reading for 5 min → "Live feed paused" banner
@@ -105,7 +107,7 @@ const HINT = {
   cold_wave_off: 'inlet water back to 12 °C',
 }
 
-function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
+function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline, open, setOpen }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   async function go(action) {
@@ -128,7 +130,6 @@ function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
       title={HINT[action]} onClick={() => go(action)}>{busy === action ? 'Sending…' : label}</button>
   )
   const live = data && (Date.now() - lastSeenMs(data)) / 1000 <= LIVE_SECONDS
-  const [open, setOpen] = useState(false)
   const shown = open || active || !!run   // a running demo keeps the drawer open
   return (
     <section className={`kpi demo-controls ${shown ? 'open' : ''}`} data-tour="demo">
@@ -178,7 +179,7 @@ function TwinTable({ twin }) {
   )
 }
 
-export default function AdminView() {
+export default function AdminView({ onResidentView }) {
   const [run, setRun] = useState(null)
   const { data, error, loading, refresh } = usePoll(() => api.metrics(false), run && !run.finished ? 2500 : 8000)
   const [flat, setFlat] = useState('F07')
@@ -186,6 +187,13 @@ export default function AdminView() {
   const [tab, setTab] = useState(() => sessionStorage.getItem('gg-tab') || 'live')
   function pickTab(k) { setTab(k); sessionStorage.setItem('gg-tab', k); window.scrollTo({ top: 0 }) }
   const pulse = useReplanPulse(data)
+  const [demoOpen, setDemoOpen] = useState(false)
+  const [lastReplanAt, setLastReplanAt] = useState(null)
+  useEffect(() => { if (pulse.key) setLastReplanAt(Date.now()) }, [pulse])
+  const [tried, setTried] = useState(() => { try { return JSON.parse(localStorage.getItem('gg-tried') || '{}') } catch { return {} } })
+  const markTried = (id) => setTried((t) => { const n = { ...t, [id]: true }; localStorage.setItem('gg-tried', JSON.stringify(n)); return n })
+  // a demo action counts as tried once its live checks all passed
+  useEffect(() => { if (run?.finished && run.steps.every((x) => x.status === 'ok')) markTried(run.action) }, [run?.finished, run?.action]) // eslint-disable-line react-hooks/exhaustive-deps
   const [toast, setToast] = useState(null)
   const [cloudOff, setCloudOff] = useState(false)
   useEffect(() => {
@@ -244,6 +252,11 @@ export default function AdminView() {
       )}
 
       {tab === 'live' && <>
+        <TryThis done={tried} onDo={(i) => {
+          if (i.act === 'demo') { setDemoOpen(true); setTimeout(() => document.querySelector('[data-tour="demo"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }
+          if (i.act === 'insights') { markTried('insights'); pickTab('insights') }
+          if (i.act === 'resident') { markTried('resident'); onResidentView?.() }
+        }} />
         <section className="hero">
           <div>
             <div className="panel-head" style={{ marginBottom: 4 }}>
@@ -285,10 +298,11 @@ export default function AdminView() {
               <div className={`kpi ${alerts.length ? 'alerting' : ''}`}><div className="eyebrow">Fault alerts</div><div className="v">{alerts.length}</div><div className="s">{alerts.length ? alerts.map((a) => a.flat_id).join(', ') : 'all clear'}</div></div>
               <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">on their own timers</div></div>
             </div>
-            <DemoControls data={data} flat={flat} setFlat={setFlat} run={run} setRun={setRun} refresh={refresh} offline={offline} />
+            <DemoControls data={data} flat={flat} setFlat={setFlat} run={run} setRun={setRun} refresh={refresh} offline={offline} open={demoOpen} setOpen={setDemoOpen} />
             <p className="footnote" style={{ margin: 0 }}>Updated {fmtDateTime(data.generated_at)} · click a window to see that flat · building load is simulated</p>
           </div>
         </section>
+        <UnderTheHood data={data} lastReplanAt={lastReplanAt} offline={offline} />
         <LoadChart trace={trace} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} stale={stale} seenIso={seenIso} />
       </>}
 

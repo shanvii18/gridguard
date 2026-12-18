@@ -135,7 +135,7 @@ export default function App() {
           <ResidentView key={asFlat} flatId={asFlat} />
         </>
       ) : session.role === 'admin' ? (
-        <AdminView />
+        <AdminView onResidentView={() => setView('resident')} />
       ) : session.role === 'resident' && session.flatId ? (
         <ResidentView flatId={session.flatId} name={session.name} />
       ) : (
