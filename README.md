@@ -26,9 +26,12 @@ ready on time and the building stays under a 68 kW planning budget (4 kW below t
 12. **Privacy and benchmark:** residents see only their own flat; 100 seeded mornings with identical inputs.
 
 ## Architecture (AWS, us-east-1, one SAM template)
+
+![GridGuard on AWS: simulated geysers → IoT Core → Lambda (ingest, scheduler, API) → DynamoDB, with EventBridge, API Gateway, Cognito and Amplify](docs/architecture.svg)
+
 - **Ingest:** simulator (50 geysers + building meter) → AWS IoT Core (MQTT) → Lambda (validate, store, fault check, replan trigger) → DynamoDB
 - **Plan:** EventBridge (every 5 min) / new request / load jump → Scheduler Lambda → versioned plans in DynamoDB → IoT Core `gridguard/cmd/{flat}`
-- **View:** React app on AWS Amplify → API Gateway (Cognito JWT) → API Lambda → DynamoDB / Amazon Bedrock
+- **View:** React app on AWS Amplify → API Gateway (Cognito JWT) → API Lambda → DynamoDB (Amazon Bedrock summary is optional and off; a fixed template is used)
 
 Also: Amazon CloudWatch (logs, alert lines), AWS Budgets (spending alert). Template: [infra/template.yaml](infra/template.yaml).
 The scheduler is one function ([shared/gridguard_shared/scheduler.py](shared/gridguard_shared/scheduler.py)) used by both the Lambda and the benchmark, so the benchmark measures exactly what runs on AWS.

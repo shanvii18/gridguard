@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Inter, 'Segoe UI', Roboto, Arial, sans-serif">
+  <title>GridGuard on AWS: architecture</title>
+  <desc>Simulated geysers talk to AWS IoT Core over MQTT. IoT rules feed an ingest Lambda that stores readings and alerts in DynamoDB and triggers a replan. A scheduler Lambda, run every 5 minutes by EventBridge or on demand, writes plans to DynamoDB and publishes them back to each geyser through IoT Core. Residents and the admin use a website on AWS Amplify, sign in with Amazon Cognito and call an HTTP API on API Gateway backed by an API Lambda.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9fb0c3"/>
+    </marker>
+    <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ffad3b"/>
+    </marker>
+    <style>
+      .t { fill: #eef3f8; font-size: 17px; font-weight: 600; }
+      .s { fill: #9fb0c3; font-size: 14px; }
+      .lab { fill: #c9d4e0; font-size: 13px; }
+      .labh { fill: #ffc46b; font-size: 13px; font-weight: 600; }
+      .box { fill: #121922; stroke: #2c3a4a; stroke-width: 1.5; }
+      .aws { fill: #121922; stroke: #ffad3b; stroke-opacity: .55; stroke-width: 1.5; }
+      .ln { stroke: #9fb0c3; stroke-width: 1.8; fill: none; }
+      .lnh { stroke: #ffad3b; stroke-width: 2.2; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="720" fill="#0b0f14"/>
+
+  <!-- title -->
+  <text x="40" y="44" fill="#eef3f8" font-size="26" font-weight="700">GridGuard on AWS</text>
+  <text x="40" y="70" class="s">Residents say <tspan fill="#eef3f8">when</tspan> they need hot water · GridGuard decides <tspan fill="#eef3f8">when each geyser heats</tspan> · the building stays within 68 kW</text>
+
+  <!-- AWS cloud -->
+  <rect x="290" y="92" width="700" height="538" rx="16" fill="#0f141b" stroke="#ffad3b" stroke-opacity=".35" stroke-dasharray="6 6"/>
+  <text x="310" y="116" fill="#ffc46b" font-size="14" font-weight="600">AWS · us-east-1 · one SAM stack (gridguard-dev)</text>
+
+  <!-- on site (simulated) -->
+  <rect x="24" y="150" width="200" height="166" rx="14" class="box"/>
+  <text x="42" y="180" class="t">50 geysers</text>
+  <text x="42" y="202" class="t">+ building meter</text>
+  <text x="42" y="230" class="s">simulated flats F01–F50</text>
+  <text x="42" y="250" class="s">pump, base load, faults,</text>
+  <text x="42" y="270" class="s">internet cuts, cold wave</text>
+  <text x="42" y="298" fill="#ffc46b" font-size="13">keeps its plan offline</text>
+
+  <!-- IoT Core -->
+  <rect x="320" y="134" width="200" height="86" rx="12" class="aws"/>
+  <text x="338" y="164" class="t">AWS IoT Core</text>
+  <text x="338" y="186" class="s">MQTT messages in,</text>
+  <text x="338" y="205" class="s">plans out to each geyser</text>
+
+  <!-- EventBridge -->
+  <rect x="580" y="134" width="180" height="76" rx="12" class="aws"/>
+  <text x="598" y="164" class="t">EventBridge</text>
+  <text x="598" y="188" class="s">replan every 5 min</text>
+
+  <!-- API Gateway -->
+  <rect x="800" y="134" width="170" height="76" rx="12" class="aws"/>
+  <text x="818" y="164" class="t">API Gateway</text>
+  <text x="818" y="188" class="s">secure HTTP API</text>
+
+  <!-- Lambdas -->
+  <rect x="320" y="290" width="200" height="86" rx="12" class="aws"/>
+  <text x="338" y="320" class="t">Lambda · ingest</text>
+  <text x="338" y="342" class="s">stores readings,</text>
+  <text x="338" y="361" class="s">fault check (physics)</text>
+
+  <rect x="580" y="290" width="180" height="86" rx="12" fill="#1a1408" stroke="#ffad3b" stroke-width="2"/>
+  <text x="598" y="320" class="t">Lambda · scheduler</text>
+  <text x="598" y="342" class="s">fits every heat-up</text>
+  <text x="598" y="361" class="s">under 68 kW</text>
+
+  <rect x="800" y="290" width="170" height="86" rx="12" class="aws"/>
+  <text x="818" y="320" class="t">Lambda · API</text>
+  <text x="818" y="342" class="s">plans, requests,</text>
+  <text x="818" y="361" class="s">metrics, demo</text>
+
+  <!-- DynamoDB -->
+  <rect x="320" y="452" width="440" height="90" rx="12" class="aws"/>
+  <text x="338" y="482" class="t">Amazon DynamoDB</text>
+  <text x="338" y="506" class="s">devices · telemetry · requests · plans · alerts · metrics</text>
+  <text x="338" y="526" class="s">on-demand, 6 tables</text>
+
+  <!-- Cognito -->
+  <rect x="800" y="452" width="170" height="90" rx="12" class="aws"/>
+  <text x="818" y="482" class="t">Cognito</text>
+  <text x="818" y="506" class="s">sign-in, admin and</text>
+  <text x="818" y="526" class="s">resident roles</text>
+
+  <!-- bottom band -->
+  <rect x="320" y="566" width="150" height="40" rx="10" class="box"/>
+  <text x="335" y="591" class="lab">CloudWatch logs</text>
+  <rect x="482" y="566" width="136" height="40" rx="10" class="box"/>
+  <text x="497" y="591" class="lab">AWS Budgets</text>
+  <rect x="630" y="566" width="170" height="40" rx="10" class="box"/>
+  <text x="645" y="591" class="lab">AWS SAM (as code)</text>
+  <rect x="812" y="566" width="158" height="40" rx="10" fill="none" stroke="#2c3a4a" stroke-dasharray="4 4"/>
+  <text x="826" y="591" fill="#7d8b9b" font-size="13">Bedrock: off</text>
+
+  <!-- people + hosting -->
+  <rect x="1030" y="134" width="216" height="96" rx="14" class="box"/>
+  <text x="1050" y="166" class="t">Residents + admin</text>
+  <text x="1050" y="190" class="s">phone or laptop</text>
+  <text x="1050" y="210" class="s">resident sees own flat only</text>
+
+  <rect x="1030" y="290" width="216" height="76" rx="12" class="aws"/>
+  <text x="1050" y="320" class="t">AWS Amplify</text>
+  <text x="1050" y="344" class="s">hosts the website</text>
+
+  <!-- arrows: geysers <-> IoT Core -->
+  <path class="ln" d="M224 166 L320 166" marker-end="url(#ah)"/>
+  <text x="24" y="118" class="lab">→ readings + building load,</text>
+  <text x="24" y="136" class="lab">   every 20 s (MQTT)</text>
+  <path class="lnh" d="M320 204 L224 204" marker-end="url(#ahh)"/>
+  <text x="24" y="342" class="labh">← its plan, cached on the geyser</text>
+  <path class="lnh" d="M600 290 L600 252 L470 252 L470 220" marker-end="url(#ahh)"/>
+  <text x="536" y="246" class="labh">publish</text>
+
+  <!-- IoT -> ingest -> DynamoDB -->
+  <path class="ln" d="M400 220 L400 290" marker-end="url(#ah)"/>
+  <text x="408" y="268" class="lab">IoT rules</text>
+  <path class="ln" d="M420 376 L420 452" marker-end="url(#ah)"/>
+  <text x="412" y="420" class="lab" text-anchor="end">readings, alerts</text>
+
+  <!-- ingest -> scheduler, EventBridge -> scheduler, scheduler -> DynamoDB -->
+  <path class="ln" d="M520 332 L580 332" marker-end="url(#ah)"/>
+  <text x="514" y="396" class="lab">load jump →</text>
+  <text x="514" y="414" class="lab">replan now</text>
+  <path class="ln" d="M690 210 L690 290" marker-end="url(#ah)"/>
+  <path class="lnh" d="M670 376 L670 452" marker-end="url(#ahh)"/>
+  <text x="678" y="420" class="labh">plans</text>
+
+  <!-- browser -> Amplify, API, Cognito -->
+  <path class="ln" d="M1138 230 L1138 290" marker-end="url(#ah)"/>
+  <path class="ln" d="M1030 172 L970 172" marker-end="url(#ah)"/>
+  <path class="ln" d="M1030 214 L1010 214 L1010 497 L970 497" marker-end="url(#ah)"/>
+  <text x="1018" y="470" class="lab">sign in</text>
+
+  <!-- API GW -> API Lambda -> DynamoDB, scheduler -->
+  <path class="ln" d="M885 210 L885 290" marker-end="url(#ah)"/>
+  <path class="ln" d="M800 332 L760 332" marker-end="url(#ah)"/>
+  <text x="764" y="396" class="lab">new request →</text>
+  <text x="764" y="414" class="lab">replan</text>
+  <path class="ln" d="M940 376 L940 430 L730 430 L730 452" marker-end="url(#ah)"/>
+
+  <!-- footer -->
+  <text x="40" y="664" class="s">Orange = the control loop: the scheduler plans and IoT Core delivers each plan to its geyser in seconds.</text>
+  <text x="40" y="688" class="s">The 50 geysers are simulated; every AWS service in the box is real and running. Results are modelled, not measured.</text>
+</svg>

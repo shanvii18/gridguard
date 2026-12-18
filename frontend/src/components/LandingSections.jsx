@@ -178,7 +178,7 @@ export const AWS_USED = [
 export function BuiltOnAws({ compact = false }) {
   return (
     <div className={`aws-strip ${compact ? 'compact' : ''}`} aria-label="Built on AWS">
-      <div className="eyebrow">Built on AWS · running in us-east-1</div>
+      <div className="eyebrow">Built on AWS · running in us-east-1 · <a href="/architecture.svg" target="_blank" rel="noreferrer">see the architecture</a></div>
       <ul>
         {AWS_USED.map(([k, n, d]) => (
           <li key={n} title={d}><AwsIcon k={k} /><span><b>{n}</b>{!compact && <em>{d}</em>}</span></li>

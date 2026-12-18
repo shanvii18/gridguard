@@ -3,7 +3,7 @@ import {
   confirmResetPassword, confirmSignIn, confirmSignUp, fetchAuthSession, resendSignUpCode, resetPassword,
   signIn, signOut, signUp,
 } from 'aws-amplify/auth'
-import { config, MOCK } from './config'
+import { config, DEMO_ROLE, MOCK } from './config'
 
 if (!MOCK) {
   Amplify.configure({ Auth: { Cognito: { userPoolId: config.userPoolId, userPoolClientId: config.clientId, loginWith: { email: true } } } })
@@ -31,7 +31,8 @@ function sessionFromIdToken(idToken) {
 export async function currentSession({ refresh = false } = {}) {
   if (MOCK) {
     // Mock-only shortcut for screenshots: ?as=admin | resident | pending. Ignored when connected to AWS.
-    const as = new URLSearchParams(window.location.search).get('as')
+    // The public demo ("Try the demo") enters the same way, as the building admin or as the resident of F07.
+    const as = new URLSearchParams(window.location.search).get('as') || DEMO_ROLE
     if (!mockSession && as === 'admin') mockSession = { token: 'mock', role: 'admin', name: 'Building admin', email: 'admin@gridguard.demo' }
     if (!mockSession && as === 'resident') mockSession = { token: 'mock', role: 'resident', flatId: 'F07', name: 'Asha', email: 'asha@gridguard.demo' }
     if (!mockSession && as === 'pending') mockSession = { token: 'mock', role: null, name: 'Ravi', email: 'ravi@gridguard.demo', requestedFlat: 'F12' }

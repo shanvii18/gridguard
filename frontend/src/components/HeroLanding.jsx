@@ -166,7 +166,11 @@ export default function HeroLanding() {
         </div>
       </div>
 
-      <a className="btn primary hl-cta" href="#auth-card">Get started ↓</a>
+      <div className="hl-actions">
+        <a className="btn primary hl-cta" href="#auth-card">Get started ↓</a>
+        <a className="btn ghost hl-try" href="/?demo=admin">Try the demo</a>
+        <span className="hl-try-note">sample data, no sign-in</span>
+      </div>
 
       <div className="hl-stats">
         <Stat value={Math.round(BENCH.peakCutVsUnmanagedPct)} prefix="−" suffix="%" label="lower morning peak than no coordination" tone="heat" />

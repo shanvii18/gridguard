@@ -153,6 +153,16 @@ export default function AuthScreen({ onSignedIn }) {
               <span><div className="t1">I'm new here / just moved in</div><div className="t2">Create your account and go straight to your flat</div></span>
               <span className="arrow">→</span>
             </button>
+            {!MOCK && (
+              <div className="quick-enter">
+                <div className="eyebrow">Just looking around?</div>
+                <p className="footnote">Try GridGuard with sample data. No account needed, and nothing you press changes the real building.</p>
+                <div className="row">
+                  <a className="btn ghost" href="/?demo=admin">Demo: building manager</a>
+                  <a className="btn ghost" href="/?demo=resident">Demo: resident</a>
+                </div>
+              </div>
+            )}
             {MOCK && (
               <div className="quick-enter">
                 <div className="eyebrow">Demo mode · try it without an account</div>

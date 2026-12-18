@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MOCK } from './config'
+import { exitDemo, MOCK, PUBLIC_DEMO } from './config'
 import { currentSession, logout } from './auth'
 import AuthScreen from './components/AuthScreen'
 import Pending from './components/Pending'
@@ -91,6 +91,7 @@ export default function App() {
   }, [])
 
   async function onLogout() {
+    if (PUBLIC_DEMO) { exitDemo(); return }
     await logout()
     setView('admin')
     setSession(null)
@@ -98,7 +99,12 @@ export default function App() {
 
   return (
     <>
-      {MOCK && (
+      {PUBLIC_DEMO ? (
+        <div className="banner-mock banner-demo" role="status">
+          <span>Demo with sample data · not the live building</span>
+          <button type="button" className="btn ghost sm" onClick={exitDemo}>Exit demo</button>
+        </div>
+      ) : MOCK && (
         <div className="banner-mock" role="status">
           DEMO DATA · NOT CONNECTED TO AWS · ALL FIGURES ON THIS SCREEN ARE PLACEHOLDERS
         </div>
