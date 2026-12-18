@@ -46,7 +46,7 @@ export default function PowerRing({ title, parts, budget, ceiling, max = 80, cen
         {tag}
       </div>
       <div className="pring-body">
-        <svg viewBox="-34 -14 308 262" className="pring-svg" role="img"
+        <svg viewBox="-18 -14 340 262" className="pring-svg" role="img"
           aria-label={`${total.toFixed(1)} kW in use; budget ${budget} kW, ceiling ${ceiling} kW`}>
           <defs>
             <radialGradient id="pr-glow" cx="50%" cy="50%" r="50%">
