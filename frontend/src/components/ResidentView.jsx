@@ -506,6 +506,13 @@ export default function ResidentView({ name, flatId }) {
           <div className="grid-2">
             <div className="stack">
               <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} flatId={flatId} />
+              <section className="panel">
+                <div className="eyebrow">Recurring routine</div>
+                <h2 style={{ marginTop: 6 }}>Your saved times</h2>
+                {data.requests.length === 0 ? <p className="muted">Nothing saved yet. Pick a time above and press Save.</p> : (
+                  <SavedTimes requests={data.requests} flatId={flatId} onChanged={refresh} />
+                )}
+              </section>
               {metrics?.building && !bGone && (
                 <PowerRing title={bOld ? `Your building · last reading ${fmtTime(bAt)} IST` : 'Your building right now'} budget={metrics.limits.planning_budget_kw} ceiling={metrics.limits.ceiling_kw}
                   centerLabel="kW of shared use"
@@ -519,13 +526,6 @@ export default function ResidentView({ name, flatId }) {
             </div>
             <div className="stack">
               <Controls data={data} onChanged={refresh} flatId={flatId} />
-              <section className="panel">
-                <div className="eyebrow">Recurring routine</div>
-                <h2 style={{ marginTop: 6 }}>Your saved times</h2>
-                {data.requests.length === 0 ? <p className="muted">Nothing saved yet. Pick a time on the left and press Save.</p> : (
-                  <SavedTimes requests={data.requests} flatId={flatId} onChanged={refresh} />
-                )}
-              </section>
               <Calculator est={data.heating_estimate} tariff={tariff} />
             </div>
           </div>
