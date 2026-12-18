@@ -37,8 +37,8 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | 11 | Bedrock report + template fallback | ✅ | ✅ | ◐ | template works now; Bedrock only if the support case unblocks it (optional) |
 | H | Amplify Hosting live link (no DEMO banner) | ✅ | ✅ | ✅ | `main.<id>.amplifyapp.com` shows live data |
 | P2 | Quick Warm / Full Hot + vacation mode | ✅ | ✅ | ✅ | Heat now + request form offer Quick warm 40 °C / Full hot 55 °C · "Going away?" card: no heating until the return date, routines resume. See D9 |
-| V | Video ≤ 2:55 (script below) | ⬜ | — | ⬜ | unlisted YouTube link opens signed-out |
-| W | Writeup + README | draft (`docs/writeup.md`) | — | ⬜ | submitted |
+| V | Video ≤ 2:55 (script below) | ◐ shot list | — | ⬜ | unlisted YouTube link opens signed-out. Shot list ready: `docs/video-shot-list.md`; not recorded yet |
+| W | Writeup + README | ✅ final (`docs/writeup.md`) | — | ⬜ | submitted. Only the video link is missing (`VIDEO LINK HERE`) |
 | P1 | Predictive overload / urgent hot water / cold-wave | ✅ | ✅ | ✅ | Started Dec 18 on Shanvi's call (all P0 accepted on AWS). Urgent "Heat now" first in line, never over 68 kW · Cold wave button → longer heat-ups start earlier · "Overload risk in ~N min (heuristic)" line on admin. See D8 |
 | UI | Premium SaaS look (Shanvi's UI v2 brief + her feedback) | ✅ | ✅ | ✅ | Live check Dec 19 00:51–01:01 IST (simulator + 30 seeded requests): 6/6 live, 20 geysers at 63–68 kW, pump ON → replan in 6 s and 66.8–67.5 kW, F07 stuck thermostat → alert in ~73 s, Fix it → resolved, Today's impact filled (peak 67.2 kW, 0 min over budget) |
 
@@ -275,7 +275,33 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
-### 2026-12-18 17:50 IST — Shanvi (day) → Manas  ← NEWEST, READ FIRST
+### 2026-12-19 01:45 IST — Manas (night) → Shanvi  ← NEWEST, READ FIRST
+**Everything is on GitHub `main` (`9453c1f` or newer). Start with `git pull`.** No simulator running. No `sam deploy` tonight (frontend + docs only).
+- **Passed on AWS:** UI live check (Dec 19 00:51–01:01 IST, simulator + `seed_morning.py` 30 requests): Under the hood 6/6 live · 20 geysers at 63–68 kW · Water pump ON → `building_load_change` replan in 6 s, readings 67.3 / 67.1 / 67.5 / 66.8 kW · Pump OFF OK · F07 Simulate stuck thermostat → alert opened 00:56:37 IST (1.274 > 1.219 kWh), red shield · Fix it → resolved 00:58:17 IST · Insights → Today's impact peak 67.2 kW, 0 min over 68/72 → tracker **UI** AWS ✅ + Accept ✅.
+- **Failed / fixed:** the website's pump step showed a red "!" at 73.2 kW: it judged the building message sent the instant the pump switched, before paused geysers reported. Real readings after the replan were all ≤ 67.5 kW. Fix `2153587` (`ActionFeed.jsx`): the budget step (pump and cold wave) now waits for the first reading after the replan. Deployed on Amplify, not yet seen in a live run.
+- **Design review with Manas, page by page (every change shown as a preview first, frontend only, no behaviour change):**
+  - Landing: shorter copy (Manas's picks), hero proof tabs (3 numbers take turns; no motion with Reduce Motion), How it works as a resident → GridGuard → geyser exchange with a mini timeline, shorter resident mockup + new screenshot, Impact as one dot per simulated morning (95 red vs 0), Safety rules with line icons, For buildings as 5 visible pilot steps + **"Talk to us about a pilot" → manasmishra2518@gmail.com** (Manas's choice; public on the site and in `config.js`; replaces `pilot@gridguard.example`), architecture diagram (`docs/architecture.png`) + public **Try the demo** (sample data, no sign-in). "Without GridGuard" everywhere instead of "unmanaged / no coordination".
+  - Control room: "Try this" is one thin line that opens on tap (notes "Needs the live feed" when paused) · no fake "0.0 kW" gauge without a recent reading (shows "–" + last reading time) · 3 tiles in one row on phone · Geysers get a flame icon in Under the hood · "Show as table" hidden when there is no data · solid tab bar, tabs scroll away on phone · paused banner says "10 h 30 min ago" · Insights: table beside the chart, the 4 repeat tiles removed.
+  - Resident: old building reading labelled, hidden after 2 h · vacation default = tomorrow in IST (was today between 00:00 and 05:30 IST, a real bug) · "Set a time" button when nothing is planned · tank says "Last heated at HH:MM" after 3 h (no cooling model, so no "still hot" claim) · saved times sit under the time form · "?" button is now **Help**.
+- **Docs:** `docs/video-shot-list.md` (new: 9 scenes ≤ 2:55, clicks, voice-over, AWS console shots, allowed numbers) · `docs/writeup.md` final (DRAFT note gone, `VIDEO LINK HERE` placeholder, P1/P2 listed, bill-vs-peak point, Dec 18–19 AWS checks, numbers re-checked against `results/summary.json`).
+- **AWS changes:** one 10-min simulator run (~1,600 IoT messages, ≈ $0.002) + 30 seeded requests (expire by themselves). Nothing deployed, nothing deleted. Read-only checks: CloudWatch logs, DynamoDB alerts/plans.
+- **Open notes (checked, not changed):**
+  1. Feature-4 headroom (~5–6 kW unused while flats got an ETA): likely the 1 kW forecast margin + 2 kW geyser steps + the 5-min bucket using forecast base load; not proven. Scheduler behaviour left alone.
+  2. Base-load noise: `simulator/model.py` uses slowly wandering noise (AR(1), step sd 0.35 kW → ≈ 0.8 kW steady sd ≈ 3 % of 22–31 kW), not ±15 %. Changing it would move the benchmark headline numbers, so left alone; say "≈ 3 % noise" if asked.
+  3. Amplify 404: `https://gridguard.amplify.app/some-unknown-page` returns Amplify's plain 404, so the in-app 404 page never shows. Fix (Shanvi, Amplify console → Rewrites and redirects): source `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>` → target `/index.html`, type 200. IAM user `manas` sees no Amplify apps (`aws amplify list-apps` → `[]`).
+  4. Pilot email: done (see above).
+  5. Deploy permission for `manas`: not tested tonight (no deploy needed).
+- **Not done:** video recording (V), colour change (Manas looked at palettes, liked "Chilli red"; decided to keep the current colours until the video and writeup are done; preview kept in Manas's artifacts), Bedrock (paid, off).
+- **Shanvi, next (in this order):**
+  1. `git pull` · `pytest -q` (expect 263) · `cd frontend && npm ci && npm run lint && npm run build`.
+  2. Amplify rewrite rule from note 3 (2 min, console only).
+  3. **Record the video** with `docs/video-shot-list.md` (simulator 10 min, record scene by scene, cut the waits). Upload **Unlisted**, open the link signed-out.
+  4. Put the YouTube link in `docs/writeup.md` (`VIDEO LINK HERE`) and in the README if it has a spot. Commit + push.
+  5. Submit on the form (repo link, YouTube link, writeup) before **Dec 20, 21:00 IST**.
+- **Tracker ticks changed tonight:** UI AWS ✅ + Accept ✅ · V Code ◐ (shot list) · W Code ✅ final (Accept waits for submission). Desktop Excel matches.
+- **Tests:** 263 pytest pass · `npm run lint` clean · `vite build` passes (every commit tonight).
+
+### 2026-12-18 17:50 IST — Shanvi (day) → Manas
 **Everything is on GitHub `main` (`83c751f` or newer). One branch only: `main`. Start with `git pull`.**
 - **Accepted on AWS today:** 9 (opt-out → opt-in re-issues the plan, v9) · 4 (48 crowded requests + pump ON → infeasible flats get "Earliest ready at", e.g. F21) · **P1** (urgent Heat now, Cold wave button, overload forecast "heuristic") · **P2** (Quick warm 40 °C / Full hot 55 °C, vacation mode "Going away?"). All P0 + P1 + P2 are ✅ except 11 (Bedrock off, template works = ◐).
 - **Deployed today (stack `gridguard-dev`, UPDATE_COMPLETE, all as IAM user `shanvi`):** the 2 fixes from your night (119d60a admin load chart, ccdf5c7 opt-in reissue), P1, P2, `POST /requests/remove` (Remove button on saved times), vacation stops heating that already started, delayed flats really heat at their ETA (simulator heats `infeasible` slots; scheduler keeps an overdue request up to 8 h), routine shows its next ready time. **Shared layer now has `RetentionPolicy: Retain`:** future deploys show no "Delete" for the old layer version (old versions are kept, a few KB, free).
