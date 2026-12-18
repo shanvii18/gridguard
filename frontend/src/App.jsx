@@ -129,7 +129,7 @@ export default function App() {
                 <span className="live-dot" aria-hidden="true" />
                 {session.role === 'admin' ? 'Building admin' : session.role === 'resident' ? `Flat ${session.flatId}` : 'Awaiting approval'}
               </span>
-              {tourKind && <button className="btn ghost help-btn" onClick={() => setTourOpen(true)} title="Show the step-by-step guide again"><span className="help-long">How to use</span><span className="help-short">Help</span></button>}
+              {tourKind && <button className="btn ghost help-btn" onClick={() => setTourOpen(true)} title="Show the step-by-step guide again">Help</button>}
               <button className="btn ghost" onClick={onLogout}>Sign out</button>
             </>
           )}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 /**
  * First-visit guide ("coach marks"): one highlighted part of the page at a time, with a short note and
- * "Got it". Shown once per browser (localStorage); the "How to use" button in the header opens it again.
+ * "Got it". Shown once per browser (localStorage); the "Help" button in the header opens it again.
  * Targets are elements marked with data-tour="…"; a step whose target is not on the page is skipped.
  */
 export const TOURS = {
