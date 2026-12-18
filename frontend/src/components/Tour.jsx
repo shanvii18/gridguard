@@ -18,7 +18,7 @@ export const TOURS = {
   ],
   admin: [
     { target: 'tower', title: 'Your building',
-      text: 'Each window is one flat\'s geyser. Orange = heating now, green = hot water ready, blue line = heats in the next slot, gold = delayed, pink = manual override, red = suspected fault. Click a window to pick that flat.' },
+      text: 'Each window is one flat\'s geyser. Bright orange = heating now, cream ✓ = hot water ready, orange line = heats in the next slot, brown ⏱ = delayed, ⚡ = manual override, red = suspected fault. Click a window to pick that flat.' },
     { target: 'load', title: 'Building load',
       text: 'The power the building uses right now. GridGuard keeps it under the 68 kW budget; 72 kW is what the supply can safely give.' },
     { target: 'demo', title: 'Try it',
