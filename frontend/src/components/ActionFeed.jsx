@@ -47,9 +47,12 @@ export const ACTIONS = {
       ({ ok: true, detail: `${kw(c.before?.building?.headroom_kw)} → ${kw(c.data?.building?.headroom_kw)} available` }) },
     replanStep('Scheduler replanned around the pump'),
     { id: 'budget', label: 'Building stays under the 68 kW budget', wait: 400, check: (c) => {
+      // Judge only a building reading taken after the new plans went out: the reading sent the moment the pump
+      // switches still shows geysers that are about to pause (simulator updates every 20 s).
       const t = totalNow(c.data)
-      if (t == null || c.since() < 4) return null
-      return { ok: t <= c.data.limits.planning_budget_kw + 0.8, detail: `${kw(t)} now` }
+      const b = c.data?.building
+      if (t == null || !b || ms(b.timestamp) < Date.now() - c.since() * 1000) return null
+      return { ok: t <= c.data.limits.planning_budget_kw + 0.8, detail: `${kw(t)} at the next reading` }
     } },
   ] },
   pump_off: { title: 'Water pump OFF', needsLive: true, steps: [
@@ -109,9 +112,12 @@ export const ACTIONS = {
       ({ ok: true, detail: `15 L to 55 °C: ${Math.round((15 * 4.186 * (55 - (c.data?.building?.inlet_c ?? 12)) / 2) * 1.25 / 60)} min (was 28 min)` }) },
     replanStep('Scheduler moved heat-ups earlier'),
     { id: 'budget', label: 'Building stays under the 68 kW budget', wait: 400, check: (c) => {
+      // Judge only a building reading taken after the new plans went out: the reading sent the moment the pump
+      // switches still shows geysers that are about to pause (simulator updates every 20 s).
       const t = totalNow(c.data)
-      if (t == null || c.since() < 4) return null
-      return { ok: t <= c.data.limits.planning_budget_kw + 0.8, detail: `${kw(t)} now` }
+      const b = c.data?.building
+      if (t == null || !b || ms(b.timestamp) < Date.now() - c.since() * 1000) return null
+      return { ok: t <= c.data.limits.planning_budget_kw + 0.8, detail: `${kw(t)} at the next reading` }
     } },
   ] },
   cold_wave_off: { title: 'Cold wave over', needsLive: true, steps: [
