@@ -1067,3 +1067,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
 .manage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 20px; align-items: start; }
 .manage-grid > .stack { display: grid; gap: 20px; min-width: 0; }
+
+/* landing additions */
+.impact-grid.solo { grid-template-columns: minmax(0, 1fr); }
+.lev-ex { display: inline-block; margin-top: 3px; font: 600 12px var(--mono); font-style: normal; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
+.hl-tw-cap { text-align: center; font: 12px var(--mono); color: var(--text-2); margin-top: 6px; transition: color .3s ease; }
+.hl-tw-cap.unmanaged { color: #ff8a93; }
+.hl-tw-cap.gridguard { color: #ffc46b; }
+.landing-after .aws-strip { margin-top: 0; }
+@media (max-width: 960px) { .impact { grid-template-columns: repeat(2, 1fr); } }
+.hl-tw-cap { white-space: nowrap; }

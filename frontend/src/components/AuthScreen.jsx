@@ -7,7 +7,7 @@ import { MOCK } from '../config'
 import { DoorIn, Key, Mail, Shield } from './icons'
 import PasswordField from './PasswordField'
 import HeroLanding from './HeroLanding'
-import { HowSection } from './LandingSections'
+import { BuildingsSection, BuiltOnAws, FaqSection, Footer, HowSection, ImpactSection, ProductSection, SafetySection } from './LandingSections'
 
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
 
@@ -267,6 +267,13 @@ export default function AuthScreen({ onSignedIn }) {
     </div>
     <div className="landing landing-after">
       <HowSection />
+      <ProductSection />
+      <ImpactSection chart={false} />
+      <SafetySection />
+      <BuildingsSection />
+      <section className="land-sec"><BuiltOnAws /></section>
+      <FaqSection />
+      <Footer />
     </div>
     </>
   )

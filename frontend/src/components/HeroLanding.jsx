@@ -111,9 +111,34 @@ function LiveEvents() {
     <div className="live-events" aria-hidden="true">
       <div key={k} className="lev">
         <span className="lev-ic">{e.ic}</span>
-        <span><b>{e.t}</b><em>{e.s}</em></span>
+        <span><b>{e.t}</b><em>{e.s}</em><i className="lev-ex">example</i></span>
       </div>
     </div>
+  )
+}
+
+// The building follows the same simulated morning as the chart: at its peak minute, first with every geyser
+// on its own (red curve), then with GridGuard (orange curve). Which windows glow comes from the model.
+const twinAt = (mode) => {
+  const on = new Set(SHOWCASE[mode].heating)
+  const out = new Set(SHOWCASE.opted_out || [])
+  return SHOWCASE.flats.map((id) => ({ flat_id: id, mode: out.has(id) ? 'opt_out' : 'managed',
+    state: on.has(id) ? 'heating' : 'idle', kw: on.has(id) ? 2 : 0 }))
+}
+const TWINS = { unmanaged: twinAt('unmanaged'), gridguard: twinAt('gridguard') }
+const HALF_LOOP_MS = 5000   // the chart animation loops every 10 s: no coordination first, GridGuard second
+
+function ModelTower() {
+  const [mode, setMode] = useState('unmanaged')
+  useEffect(() => {
+    const id = setInterval(() => setMode((m) => (m === 'unmanaged' ? 'gridguard' : 'unmanaged')), HALF_LOOP_MS)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <>
+      <Tower twin={TWINS[mode]} totalKw={SHOWCASE[mode].kw} compact budgetKw={BUDGET} ceilingKw={CEILING} />
+      <div className={`hl-tw-cap ${mode}`}>{mode === 'unmanaged' ? 'All at once' : 'GridGuard'} · {Math.round(SHOWCASE[mode].kw)} kW · <span className="dim">sim</span></div>
+    </>
   )
 }
 
@@ -136,7 +161,7 @@ export default function HeroLanding() {
         <PeakStory />
         <div className="hl-tower">
           <div className="steam" aria-hidden="true"><i /><i /><i /><i /></div>
-          <Tower ambient compact budgetKw={BUDGET} ceilingKw={CEILING} />
+          <ModelTower />
           <LiveEvents />
         </div>
       </div>

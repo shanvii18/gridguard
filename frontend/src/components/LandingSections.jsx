@@ -125,13 +125,13 @@ function PeakStory() {
 }
 const VW = 600, VH = 240, PADL = 38, PADT = 14, PADB = 26
 
-export function ImpactSection() {
+export function ImpactSection({ chart = true }) {
   const b = BENCH
   return (
     <Sec id="impact" eyebrow="Impact · modelled" title="A smaller morning peak. Same hot water."
       tag={`${b.mornings} simulated mornings, identical inputs. GridGuard compared with individual timers; no coordination shown for reference.`} wide>
-      <div className="impact-grid">
-        <PeakStory />
+      <div className={`impact-grid ${chart ? '' : 'solo'}`}>
+        {chart && <PeakStory />}
         <div className="impact">
           <div><div className="k">Average morning peak</div><div className="vv"><s>{b.peakAvg.timer}</s> → <b>{b.peakAvg.gridguard}</b> kW</div><div className="r">no coordination {b.peakAvg.unmanaged} kW</div></div>
           <div><div className="k">Worst morning</div><div className="vv"><s>{b.peakWorst.timer}</s> → <b>{b.peakWorst.gridguard}</b> kW</div><div className="r">no coordination {b.peakWorst.unmanaged} kW</div></div>
@@ -234,7 +234,7 @@ export function Footer() {
   return (
     <footer className="land-foot">
       <div><b>GridGuard</b> · hot water on time, power within budget</div>
-      <nav aria-label="Footer"><a href="#product">Product</a><a href="#how">How it works</a><a href="#buildings">For buildings</a><a href="#safety">Safety</a><a href="https://github.com/shanvii18/gridguard" target="_blank" rel="noreferrer">GitHub</a></nav>
+      <nav aria-label="Footer"><a href="#screens">Product</a><a href="#how">How it works</a><a href="#buildings">For buildings</a><a href="#safety">Safety</a><a href="https://github.com/shanvii18/gridguard" target="_blank" rel="noreferrer">GitHub</a></nav>
       <div className="dim">Team Alpha · AWS Winter Hacks 2026 · Simulated building of 50 flats; all results are modelled, not measured.</div>
     </footer>
   )
