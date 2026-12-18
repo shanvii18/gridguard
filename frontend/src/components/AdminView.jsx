@@ -12,6 +12,7 @@ import { Skeleton, StateBox } from './States'
 import PowerRing from './PowerRing'
 import UnderTheHood from './UnderTheHood'
 import TryThis from './TryThis'
+import TodayImpact from './TodayImpact'
 
 const TABS = [['live', 'Live'], ['manage', 'Manage'], ['insights', 'Insights']]
 const PAUSE_SECONDS = 300   // no reading for 5 min → "Live feed paused" banner
@@ -314,6 +315,7 @@ export default function AdminView({ onResidentView }) {
       )}
 
       {tab === 'insights' && <>
+        <TodayImpact trace={trace} budget={limits.planning_budget_kw} ceiling={limits.ceiling_kw} />
         <div data-tour="comparison"><Comparison benchmark={data.benchmark} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} tariff={limits.tariff_inr_per_kwh} /></div>
         <Report />
       </>}

@@ -7,6 +7,10 @@ import ResidentView from './components/ResidentView'
 import AdminView from './components/AdminView'
 import { Logo } from './components/icons'
 import Tour, { tourSeen } from './components/Tour'
+import Toaster from './components/Toaster'
+import { ErrorBoundary, NotFound } from './components/ErrorPages'
+
+const KNOWN_PATHS = ['/', '/index.html']
 
 function Clock() {
   const [now, setNow] = useState(() => new Date())
@@ -125,7 +129,10 @@ export default function App() {
           )}
         </div>
       </header>
-      {session === undefined ? (
+      <ErrorBoundary>
+      {!KNOWN_PATHS.includes(window.location.pathname) ? (
+        <NotFound />
+      ) : session === undefined ? (
         <main><p className="muted">Loading…</p></main>
       ) : !session ? (
         <AuthScreen onSignedIn={setSession} />
@@ -141,6 +148,8 @@ export default function App() {
       ) : (
         <Pending session={session} onApproved={setSession} />
       )}
+      </ErrorBoundary>
+      <Toaster />
       {tourOpen && tourKind && <Tour key={tourKind} kind={tourKind} onClose={() => setTourOpen(false)} />}
     </>
   )

@@ -9,6 +9,7 @@ import { LIVE_SECONDS } from './ActionFeed'
 import { Skeleton, StateBox } from './States'
 import PowerRing from './PowerRing'
 import { SERIES_COLORS } from './LoadChart'
+import { toast } from './Toaster'
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const DAY_LABEL = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
@@ -202,6 +203,7 @@ function Controls({ data, onChanged, flatId }) {
       await api.createRequest({ ready_by: toUtcIso(ready), target_c: target, repeat_days: [], priority: 'urgent',
         ...(flatId ? { flat_id: flatId } : {}) })
       setMsg(`${LEVELS[level].label}, urgent: you're first in line for hot water by ${fmtTime(toUtcIso(ready))}. It starts now if the building has room; otherwise you'll see the earliest time above.`)
+      toast('Heat now sent')
       setTimeout(onChanged, 1200)
     } catch (e) {
       setErr(friendly(e.message))
@@ -314,7 +316,7 @@ function SavedTimes({ requests, flatId, onChanged }) {
   const remove = async (id) => {
     if (!(await ask('Remove this saved time. Its planned heat-up is cancelled.'))) return
     setBusy(id); setErr('')
-    try { await api.removeRequest(id, flatId); await onChanged() }
+    try { await api.removeRequest(id, flatId); toast('Saved time removed'); await onChanged() }
     catch { setErr('Could not remove it. Please try again.') }
     finally { setBusy('') }
   }
@@ -404,6 +406,7 @@ function RequestForm({ onCreated, disabled, flatId }) {
       const ready_by = nextIstOccurrence(time)
       await api.createRequest({ ready_by, target_c: Number(target), repeat_days: days, ...(flatId ? { flat_id: flatId } : {}) })
       setMsg(`Saved. Hot water by ${time} IST from ${fmtDate(ready_by)}.`)
+      toast('Saved')
       onCreated()
     } catch (err) {
       setError(friendly(err.message))
