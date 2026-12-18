@@ -207,6 +207,23 @@ def post_requests(event, who):
     return _resp(201, {"request": req.to_dict(), "status": "scheduling"})
 
 
+def remove_request(event, who):
+    """Remove one saved time (one-off or routine). Residents: own flat only; admin: any flat.
+    The scheduler then cancels what was planned for it."""
+    body = _body(event)
+    flat_id = _target_flat(who, body.get("flat_id"))
+    request_id = body.get("request_id")
+    if not isinstance(request_id, str) or not request_id or len(request_id) > 64:
+        raise HttpError(400, "request_id is required")
+    old = aws.table("requests").delete_item(Key={"flat_id": flat_id, "request_id": request_id},
+                                            ReturnValues="ALL_OLD").get("Attributes")
+    if not old:
+        raise HttpError(404, "no such saved time for this flat")
+    log.info("GRIDGUARD_REMOVE %s %s", flat_id, request_id)
+    aws.invoke_async("SCHEDULER_FUNCTION_NAME", {"reason": "new_request", "flat_id": flat_id})
+    return _resp(200, {"removed": request_id, "status": "scheduling"})
+
+
 def get_my_plan(event, who):
     flat_id = _target_flat(who, _query(event).get("flat_id"))
     now = mv.utc_now()
@@ -382,7 +399,7 @@ def post_residents(event, who):
     return _resp(status, body)
 
 
-ROUTES = {"POST /requests": post_requests, "GET /my-plan": get_my_plan,
+ROUTES = {"POST /requests": post_requests, "POST /requests/remove": remove_request, "GET /my-plan": get_my_plan,
           "GET /metrics": get_metrics, "POST /demo": post_demo,
           "POST /my-device": post_my_device, "GET /residents": get_residents, "POST /residents": post_residents}
 

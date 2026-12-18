@@ -295,3 +295,24 @@ def test_my_plan_shows_a_routines_next_time_not_a_past_one(env):
     reqs = call("GET /my-plan", "f01")[1]["requests"]
     assert [(r["request_id"], r["next_ready"]) for r in reqs] == [("one", "2026-12-18T02:00:00Z"),
                                                                   ("rt", "2026-12-20T19:40:00Z")]
+
+
+# ---- POST /requests/remove ----
+def test_resident_removes_own_saved_time_and_replans(env):
+    t, lam, _ = env
+    rid = call("POST /requests", "f01", REQ)[1]["request"]["request_id"]
+    lam.invocations.clear()
+    code, body = call("POST /requests/remove", "f01", {"request_id": rid})
+    assert code == 200 and body["removed"] == rid and not t["requests"].items
+    assert lam.invocations[0]["payload"] == {"reason": "new_request", "flat_id": "F01"}
+    assert call("POST /requests/remove", "f01", {"request_id": rid})[0] == 404     # already gone
+    assert call("POST /requests/remove", "f01", {})[0] == 400
+
+
+def test_remove_respects_privacy(env):
+    t, _, _ = env
+    rid = call("POST /requests", "admin", {**REQ, "flat_id": "F02"})[1]["request"]["request_id"]
+    assert call("POST /requests/remove", "f01", {"request_id": rid, "flat_id": "F02"})[0] == 403
+    assert call("POST /requests/remove", "f01", {"request_id": rid})[0] == 404     # not in the resident's flat
+    assert len(t["requests"].items) == 1
+    assert call("POST /requests/remove", "admin", {"request_id": rid, "flat_id": "F02"})[0] == 200

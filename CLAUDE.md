@@ -172,6 +172,7 @@ Telemetry `energy_kwh` = energy used in the **current heating cycle** (resets ea
 | Route | Who | Returns |
 |---|---|---|
 | `POST /requests` `{ready_by, target_c, repeat_days, priority?, flat_id?}` | resident (own flat) · admin (any) | 201 `{request}`; triggers replan. 400 invalid, 403 other flat, 409 opted out, 429 >5 active |
+| `POST /requests/remove` `{request_id, flat_id?}` | resident (own flat) · admin (any) | 200 `{removed}`; deletes one saved time (one-off or routine) and replans, so its plan is cancelled. 400 no id, 403 other flat, 404 not found |
 | `GET /my-plan[?flat_id=]` | resident (own) · admin | `{device, plan{version, segments, ready_at, infeasible, eta, valid_until}, requests, status, alert, heating_estimate}` |
 | `GET /metrics[?report=1]` | everyone: `{limits, building, benchmark}` · admin adds `{open_alerts, twin[50], load_trace}` and `report` | benchmark = per-mode averages + `peak_reduction_vs_*_pct` |
 | `POST /demo` `{action, flat_id?}` | admin | 202; publishes to `gridguard/demo` (or replans; `cloud_reconnect` also replans) |

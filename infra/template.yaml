@@ -438,6 +438,7 @@ Resources:
           USER_POOL_ID: !Ref UserPool
       Events:
         PostRequests: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /requests, Method: POST } }
+        RemoveRequest: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /requests/remove, Method: POST } }
         GetMyPlan:    { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /my-plan, Method: GET } }
         GetMetrics:   { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /metrics, Method: GET } }
         PostDemo:     { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /demo, Method: POST } }
@@ -450,7 +451,7 @@ Resources:
               Action: [dynamodb:GetItem, dynamodb:Scan, dynamodb:UpdateItem]
               Resource: !GetAtt DevicesTable.Arn
             - Effect: Allow
-              Action: [dynamodb:Query, dynamodb:PutItem]
+              Action: [dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem]   # DeleteItem: resident removes a saved time
               Resource: !GetAtt RequestsTable.Arn
             - Effect: Allow
               Action: [dynamodb:Query]

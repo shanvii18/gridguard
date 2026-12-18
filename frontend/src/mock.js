@@ -176,6 +176,10 @@ export async function mockApi(method, path, body, session) {
     state.requests = [...state.requests, req].slice(-6)
     return delay({ request: req, status: 'scheduling' })
   }
+  if (method === 'POST' && route === '/requests/remove') {
+    state.requests = state.requests.filter((r) => r.request_id !== body.request_id)
+    return delay({ removed: body.request_id, status: 'scheduling' })
+  }
   if (method === 'POST' && route === '/my-device') {
     const flat = body.flat_id || session.flatId
     if ('away_until' in body && !('mode' in body)) {

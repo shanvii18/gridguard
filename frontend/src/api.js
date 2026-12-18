@@ -27,6 +27,7 @@ export const api = {
   myPlan: (flatId) => call('GET', `/my-plan${flatId ? `?flat_id=${flatId}` : ''}`),
   metrics: (withReport = false) => call('GET', `/metrics${withReport ? '?report=1' : ''}`),
   createRequest: (req) => call('POST', '/requests', req),
+  removeRequest: (requestId, flatId) => call('POST', '/requests/remove', flatId ? { request_id: requestId, flat_id: flatId } : { request_id: requestId }),
   setMode: (mode, flatId) => call('POST', '/my-device', flatId ? { mode, flat_id: flatId } : { mode }),
   // P2 vacation mode (D9): ISO UTC time, or null to end it
   setAway: (awayUntil, flatId) => call('POST', '/my-device', flatId ? { away_until: awayUntil, flat_id: flatId } : { away_until: awayUntil }),

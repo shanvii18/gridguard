@@ -297,6 +297,35 @@ function Vacation({ away, flatId, busy, setBusy, setMsg, setErr, onChanged }) {
   )
 }
 
+/** Saved times with a Remove button each; the scheduler then cancels what was planned for that time. */
+function SavedTimes({ requests, flatId, onChanged }) {
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const remove = async (id) => {
+    setBusy(id); setErr('')
+    try { await api.removeRequest(id, flatId); await onChanged() }
+    catch { setErr('Could not remove it. Please try again.') }
+    finally { setBusy('') }
+  }
+  return (
+    <>
+      <table className="data" style={{ marginTop: 10 }}>
+        <thead><tr><th>Hot by</th><th>Days</th><th>How hot</th><th aria-label="Remove" /></tr></thead>
+        <tbody>{requests.map((r) => (
+          <tr key={r.request_id}>
+            <td className="mono">{fmtTime(r.next_ready || r.ready_by)} IST</td><td>{repeatText(r.repeat_days)}</td><td>{r.target_c} °C</td>
+            <td style={{ textAlign: 'right' }}>
+              <button className="btn ghost btn-sm" onClick={() => remove(r.request_id)} disabled={!!busy}
+                aria-label={`Remove hot water at ${fmtTime(r.next_ready || r.ready_by)}`}>{busy === r.request_id ? 'Removing…' : 'Remove'}</button>
+            </td>
+          </tr>
+        ))}</tbody>
+      </table>
+      {err && <p className="error small">{err}</p>}
+    </>
+  )
+}
+
 function Calculator({ est, tariff }) {
   const [v, setV] = useState({ tank: est.tank_l, inlet: est.inlet_c, target: est.target_c, kw: est.rated_kw, loss: est.loss_factor })
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value })
@@ -432,12 +461,7 @@ export default function ResidentView({ name, flatId }) {
                 <div className="eyebrow">Recurring routine</div>
                 <h2 style={{ marginTop: 6 }}>Your saved times</h2>
                 {data.requests.length === 0 ? <p className="muted">Nothing saved yet. Pick a time on the left and press Save.</p> : (
-                  <table className="data" style={{ marginTop: 10 }}>
-                    <thead><tr><th>Hot by</th><th>Days</th><th>How hot</th></tr></thead>
-                    <tbody>{data.requests.map((r) => (
-                      <tr key={r.request_id}><td className="mono">{fmtTime(r.next_ready || r.ready_by)} IST</td><td>{repeatText(r.repeat_days)}</td><td>{r.target_c} °C</td></tr>
-                    ))}</tbody>
-                  </table>
+                  <SavedTimes requests={data.requests} flatId={flatId} onChanged={refresh} />
                 )}
                 {metrics?.building && (
                   <p className="footnote">Spare power in the building right now: <b className="mono">{metrics.building.headroom_kw} kW</b> for geysers (the building's safe limit is {metrics.limits.planning_budget_kw} kW).</p>

@@ -621,3 +621,5 @@ table.data tr.highlight td:first-child { box-shadow: inset 2px 0 0 var(--heat); 
   .topbar .btn { padding: 6px 10px; font-size: 12px; }
   .topbar .right { gap: 6px; }
 }
+
+.btn.btn-sm { padding: 5px 10px; font-size: 12px; }
