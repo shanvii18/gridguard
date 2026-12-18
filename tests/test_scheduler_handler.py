@@ -135,3 +135,13 @@ def test_no_resend_without_flag(env, monkeypatch):
     monkeypatch.setattr(sh, "CORE", lambda inp: {})
     iot.published.clear()
     assert sh.handler({"reason": "tick", "now": NOW})["resent"] == [] and not iot.published
+
+
+def test_a_late_one_off_is_still_planned_until_it_gets_hot_water(env):
+    """A one-off whose ready-by passed an hour ago is kept: the delayed flat still heats at its ETA."""
+    t, iot, seen = env
+    t["requests"].put_item(Item={"request_id": "late", "flat_id": "F01", "ready_by": "2026-12-18T00:30:00Z",
+                                 "target_c": 55, "repeat_days": [], "priority": "normal"})
+    sh.handler({"reason": "tick", "now": NOW})
+    ids = sorted(r.request_id for r in seen["inp"].requests)
+    assert "late" in ids and "old" not in ids        # a day-old one-off is still dropped

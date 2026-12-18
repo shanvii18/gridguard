@@ -56,8 +56,11 @@ def _parse_all(items, cls, label):
 
 def load_state(now: datetime, reason: str) -> scheduler.SchedulerInput:
     devices = _parse_all(aws.scan_all("devices"), Device, "device")
+    # Keep a one-off a while past its ready-by: a delayed flat is still owed hot water at its ETA
+    # (scheduler.overdue_deadline). Older one-offs are dropped.
+    oldest = now - timedelta(hours=scheduler.ETA_SEARCH_HOURS)
     requests = [r for r in _parse_all(aws.scan_all("requests"), Request, "request")
-                if r.repeat_days or parse_utc(r.ready_by, "ready_by") >= now]   # drop past one-offs
+                if r.repeat_days or parse_utc(r.ready_by, "ready_by") >= oldest]
     b = aws.latest_item("telemetry", "flat_id", BUILDING_ID)
     building = BuildingLoad.from_dict(aws.from_ddb(b)) if b else None
 

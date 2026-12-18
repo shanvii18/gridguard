@@ -59,7 +59,7 @@ OFFLINE_MARGIN_KW = 2.0          # extra safety margin for the local budget whil
 USE_AT_IST_MINUTE = 10 * 60     # the morning's hot water is used by 10:00 IST → tanks refill cold once a day
 USE_DROP_TO_C = CONFIGURED_INLET_C + 6
 COLD_WAVE_INLET_C = 6.0          # D8 demo: a cold wave drops the inlet water from 12 °C to about 6 °C (approximate)
-ACTIVE_STATUSES = {"scheduled", "active"}
+ACTIVE_STATUSES = {"scheduled", "active", "infeasible"}   # infeasible = the earliest slot that fits (ETA); it still heats
 
 
 def base_kw_at(now: datetime, rng: random.Random) -> float:

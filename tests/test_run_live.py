@@ -176,3 +176,10 @@ def test_fault_without_fast_forward_starts_from_zero():
 def test_minutes_guard():
     with pytest.raises(SystemExit):
         rl.main(["--dry-run", "--minutes", "0"])
+
+
+def test_heats_an_eta_slot_too(b):
+    """A delayed flat (plan 'infeasible' = earliest slot that fits) still heats in that slot."""
+    assert b.on_command(cmd("F01", 1, 5, 20, status="infeasible")) == "accepted"
+    t = by_flat(b.step(T0 + timedelta(minutes=6))[0])["F01"]
+    assert (t["state"], t["kw"]) == ("heating", 2)
