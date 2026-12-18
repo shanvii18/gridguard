@@ -83,12 +83,30 @@ function PeakStory() {
   )
 }
 
-function Stat({ value, decimals = 0, prefix = '', suffix, label, tone }) {
+/* Proof cards: one big number, what it means in plain words, and the before/after it comes from. */
+function Compare({ rows, max }) {
   return (
-    <div className={`hstat ${tone || ''}`}>
-      <div className="v">{prefix}{value.toFixed(decimals)}<small>{suffix}</small></div>
-      <div className="l">{label}</div>
+    <div className="hp-bars">
+      {rows.map(([label, value, text, who]) => (
+        <div key={label} className={`hp-row ${who}`}>
+          <span className="hp-lab">{label}</span>
+          <span className="hp-track"><i style={{ '--w': `${Math.max(1.5, (value / max) * 100)}%` }} /></span>
+          <span className="hp-num">{text}</span>
+        </div>
+      ))}
     </div>
+  )
+}
+
+function Proof({ tone, value, unit, head, rows, max }) {
+  return (
+    <article className={`hproof ${tone}`}>
+      <div className="hp-top">
+        <div className="hp-v">{value}<small>{unit}</small></div>
+        <div className="hp-h">{head}</div>
+      </div>
+      <Compare rows={rows} max={max} />
+    </article>
   )
 }
 
@@ -172,10 +190,17 @@ export default function HeroLanding() {
         <span className="hl-try-note">No sign-in needed</span>
       </div>
 
-      <div className="hl-stats">
-        <Stat value={Math.round(BENCH.peakCutVsUnmanagedPct)} prefix="−" suffix="%" label="smaller morning peak than without GridGuard" tone="heat" />
-        <Stat value={BENCH.overSupply.gridguard} suffix={` / ${BENCH.mornings}`} label={`mornings over the supply limit (${BENCH.overSupply.unmanaged} without GridGuard)`} tone="cold" />
-        <Stat value={BENCH.onTime.gridguard} decimals={1} suffix="%" label="hot water ready on time" tone="good" />
+      <div className="hl-proofs-head">What changed, morning after morning</div>
+      <div className="hl-proofs">
+        <Proof tone="cold" value={BENCH.overSupply.gridguard} unit={` / ${BENCH.mornings}`} head="mornings over the power limit" max={BENCH.mornings}
+          rows={[['Without GridGuard', BENCH.overSupply.unmanaged, `${BENCH.overSupply.unmanaged}`, 'before'],
+            ['With GridGuard', BENCH.overSupply.gridguard, `${BENCH.overSupply.gridguard}`, 'after']]} />
+        <Proof tone="heat" value={`−${Math.round(BENCH.peakCutVsUnmanagedPct)}`} unit="%" head="smaller morning peak" max={100}
+          rows={[['Without GridGuard', BENCH.peakAvg.unmanaged, `${BENCH.peakAvg.unmanaged} kW`, 'before'],
+            ['With GridGuard', BENCH.peakAvg.gridguard, `${BENCH.peakAvg.gridguard} kW`, 'after']]} />
+        <Proof tone="good" value={BENCH.onTime.gridguard.toFixed(1)} unit="%" head="hot water ready on time" max={100}
+          rows={[['Without GridGuard', BENCH.onTime.unmanaged, `${BENCH.onTime.unmanaged.toFixed(1)} %`, 'before'],
+            ['With GridGuard', BENCH.onTime.gridguard, `${BENCH.onTime.gridguard.toFixed(1)} %`, 'after']]} />
       </div>
       <p className="hl-foot">Tested on {BENCH.mornings} simulated mornings · not measured</p>
     </section>
