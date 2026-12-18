@@ -30,8 +30,14 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
       </section>
     )
   }
-  const red = benchmark.peak_reduction_vs_unmanaged_pct
-  const g = benchmark.modes.gridguard
+  const redT = benchmark.peak_reduction_vs_timer_pct          // headline: vs individual timers (both are "managed")
+  const g = benchmark.modes.gridguard, t = benchmark.modes.timer, u = benchmark.modes.unmanaged
+  // Every figure below comes from the uploaded benchmark rows; nothing is computed here.
+  const wins = t ? [
+    ['Average peak', t.peak_kw_avg, g.peak_kw_avg, 'kW'],
+    ['Worst morning', t.peak_kw_worst, g.peak_kw_worst, 'kW'],
+    ['Minutes above budget', t.over_limit_min_avg, g.over_limit_min_avg, 'min / morning'],
+  ] : []
   return (
     <section className="panel">
       <div className="panel-head">
@@ -40,13 +46,24 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
           <h2 style={{ marginTop: 6 }}>Unmanaged vs individual timers vs GridGuard</h2>
           <div className="sub">Same ready-by times, tanks, base-load and pump traces for every mode. Modelled, not measured.</div>
         </div>
-        {red !== undefined && (
+        {redT !== undefined && (
           <div style={{ textAlign: 'right' }}>
-            <div className="bignum" style={{ justifyContent: 'flex-end' }}><span className="v num" style={{ fontSize: 56, color: 'var(--heat)' }}>{red}%</span></div>
-            <div className="small muted">lower average peak than unmanaged</div>
+            <div className="bignum" style={{ justifyContent: 'flex-end' }}><span className="v num" style={{ fontSize: 56, color: 'var(--heat)' }}>{redT}%</span></div>
+            <div className="small muted">lower average peak than individual timers</div>
           </div>
         )}
       </div>
+      {wins.length > 0 && (
+        <div className="vs-row" aria-label="GridGuard compared with individual timers">
+          {wins.map(([k, before, after, unit]) => (
+            <div key={k} className="vs">
+              <div className="eyebrow">{k}</div>
+              <div className="vs-nums"><span className="before num">{before}</span><span className="arrow" aria-hidden="true">→</span><span className="after num">{after}</span><span className="unit">{unit}</span></div>
+              <div className="tiny dim">individual timers → GridGuard</div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="grid-2" style={{ alignItems: 'center' }}>
         <div style={{ height: 250 }} role="img" aria-label={rows.map((r) => `${r.label} average peak ${r.peak_kw_avg} kW`).join('; ')}>
           <ResponsiveContainer>
@@ -67,10 +84,8 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
           </ResponsiveContainer>
         </div>
         <div className="kpis">
-          <div className="kpi"><div className="eyebrow">GridGuard worst peak</div><div className="v">{g.peak_kw_worst}<small>kW</small></div><div className="s">vs {benchmark.modes.unmanaged?.peak_kw_worst} kW unmanaged</div></div>
-          <div className="kpi"><div className="eyebrow">Ready on time</div><div className="v">{g.on_time_pct_avg}<small>%</small></div><div className="s">vs {benchmark.modes.unmanaged?.on_time_pct_avg}% unmanaged</div></div>
-          <div className="kpi"><div className="eyebrow">Min above budget</div><div className="v">{g.over_limit_min_avg}</div><div className="s">per morning, vs {benchmark.modes.unmanaged?.over_limit_min_avg}</div></div>
-          <div className="kpi"><div className="eyebrow">Energy</div><div className="v">{g.kwh_avg}<small>kWh</small></div><div className="s">same water heated, shifted in time</div></div>
+          <div className="kpi"><div className="eyebrow">Hot water on time</div><div className="v">{g.on_time_pct_avg}<small>%</small></div><div className="s">same as individual timers ({t?.on_time_pct_avg}%); unmanaged {u?.on_time_pct_avg}%. GridGuard keeps comfort while cutting the peak.</div></div>
+          <div className="kpi"><div className="eyebrow">Energy</div><div className="v">{g.kwh_avg}<small>kWh</small></div><div className="s">about the same in every mode: the same water is heated, only the timing moves</div></div>
         </div>
       </div>
       <table className="data" style={{ marginTop: 16 }}>
@@ -88,7 +103,7 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
         </tbody>
       </table>
       <p className="footnote">
-        Averages per morning from the simulator benchmark (modelled, not measured). Energy and cost are similar across modes because GridGuard
+        Averages per morning from 100 simulated mornings (modelled, not measured). Energy and cost are similar across modes because GridGuard
         shifts <i>when</i> geysers heat, not how much water is heated; the gain is the peak the building's supply has to carry.
         {tariff ? ` Cost uses a scenario tariff of ₹${tariff}/kWh (assumption, not a bill).` : ''}
       </p>

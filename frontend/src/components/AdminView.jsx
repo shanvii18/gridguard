@@ -6,8 +6,10 @@ import ActionFeed, { ACTIONS, LiveBadge, advance, lastSeenMs, LIVE_SECONDS, star
 import Comparison from './Comparison'
 import LoadChart from './LoadChart'
 import ResidentsPanel from './ResidentsPanel'
-import Tower, { TowerLegend, LABEL, cls as twinClass } from './Tower'
+import Tower, { TowerLegend, LABEL, cls as twinClass, twinCounts } from './Tower'
 import { Bolt, Flame } from './icons'
+
+const PAUSE_SECONDS = 300   // no reading for 5 min → "Live feed paused" banner
 
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
 
@@ -108,9 +110,9 @@ function Forecast({ f, stale }) {
 }
 
 const HINT = {
-  pump_on: 'adds 5 kW of uncontrolled load; watch the pump house and the scheduler make room',
+  pump_on: 'adds 5 kW the geysers cannot use; watch GridGuard make room',
   pump_off: 'gives the 5 kW back to the geysers',
-  replan: 'runs the scheduler Lambda on all 50 flats now',
+  replan: 're-plans all 50 flats right now',
   inject_fault: 'the chosen geyser ignores its thermostat and keeps heating',
   clear_fault: 'the thermostat works again; the alert closes when the geyser goes idle',
   cloud_disconnect: 'the building loses its internet link and runs on cached plans',
@@ -148,7 +150,7 @@ function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline }) {
         <div className="eyebrow">Demo only · try what GridGuard does</div>
         <LiveBadge data={data} offline={offline} />
       </div>
-      {!live && !offline && <p className="small demo-off">The building simulator is not sending data, so the building can't react to these buttons. Start it (<span className="mono">simulator/run_live.py</span>) and the badge turns green.</p>}
+      {!live && !offline && <p className="small demo-off">The demo building isn't sending readings right now, so it can't react to these buttons yet. The badge turns green as soon as readings resume.</p>}
       <p className="tiny dim" style={{ margin: '0 0 12px' }}>These buttons act on the simulated building through AWS IoT Core, so you can watch GridGuard react.</p>
       <div style={{ display: 'grid', gap: 12 }}>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Building load</div>
@@ -213,18 +215,24 @@ export default function AdminView() {
   const { limits, building, twin = [], open_alerts: alerts = [], load_trace: trace = [] } = data
   const latest = trace.filter((r) => r.total_kw !== null).at(-1)
   const total = latest ? latest.total_kw : null
-  const heating = twin.filter((t) => t.state === 'heating').length
-  const queued = twin.filter((t) => t.state === 'queued').length
-  const paused = twin.filter((t) => t.state === 'paused').length
-  const optedOut = twin.filter((t) => t.mode === 'opt_out').length
+  const counts = twinCounts(twin)   // one source for tiles, legend and building label
+  const heating = counts.heating || 0, queued = counts.queued || 0, paused = counts.paused || 0, optedOut = counts.opt_out || 0
   const over = total != null && total > limits.planning_budget_kw
   const offline = cloudOff && (Date.now() - lastSeenMs(data)) / 1000 > 40
   const seenMs = lastSeenMs(data)
   const stale = seenMs > 0 && (Date.now() - seenMs) / 1000 > LIVE_SECONDS   // numbers below are the last reading, not now
+  const paused5 = !seenMs || (Date.now() - seenMs) / 1000 > PAUSE_SECONDS     // feed paused: say so at the top
+  const seenIso = seenMs ? new Date(seenMs).toISOString() : null
 
   return (
     <main>
       {error && <p className="error" role="alert">{error} (showing last data)</p>}
+      {paused5 && !offline && (
+        <div className="feed-banner" role="status">
+          <b>Live feed paused</b>{seenIso ? <> · last reading {fmtTime(seenIso)} IST</> : ' · no readings yet'}.
+          <span> The building view and figures below show that reading, not the present.</span>
+        </div>
+      )}
       <section className="hero">
         <div>
           <div className="panel-head" style={{ marginBottom: 4 }}>
@@ -235,7 +243,7 @@ export default function AdminView() {
             <>
               <div style={{ position: 'relative' }} data-tour="tower">
                 <Tower twin={twin} totalKw={total} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} selected={flat} onSelect={setFlat}
-                  pumpKw={building?.pump_kw ?? 0} offline={offline} sweepKey={pulse.key} flash={pulse.flats} />
+                  pumpKw={building?.pump_kw ?? 0} offline={offline} sweepKey={pulse.key} flash={pulse.flats} readingAt={stale ? seenIso : null} />
                 {toast && <div className="tower-toast" role="status" key={pulse.key}>↻ {toast}</div>}
               </div>
               <TowerLegend twin={twin} />
@@ -253,10 +261,11 @@ export default function AdminView() {
             <p className="hero-title" style={{ marginTop: 14 }}>
               {total == null ? 'Waiting for building telemetry.' : over
                 ? <>Above budget. <em>Pausing eligible heating.</em></>
+                : stale ? <><em>{(limits.planning_budget_kw - total).toFixed(1)} kW</em> was spare at that reading.</>
                 : <><em>{(limits.planning_budget_kw - total).toFixed(1)} kW</em> spare under the budget.</>}
             </p>
             {building && <p className="muted small" style={{ margin: '8px 0 0' }}>
-              Geysers may use up to <b className="mono">{building.headroom_kw} kW</b> right now: {limits.planning_budget_kw} kW budget − {building.base_kw} kW base − {building.pump_kw} kW pump.
+              Geysers {stale ? 'could use' : 'may use'} up to <b className="mono">{building.headroom_kw} kW</b>{stale ? '' : ' right now'}: {limits.planning_budget_kw} kW budget − {building.base_kw} kW base − {building.pump_kw} kW pump.
             </p>}
             <Forecast f={data.forecast} stale={stale} />
             {building?.cold_wave && !stale && <p className="cold-chip">Cold wave · inlet ≈ {building.inlet_c} °C · heat-ups take longer, so heating starts earlier <span className="dim">(approximate)</span></p>}
@@ -270,7 +279,7 @@ export default function AdminView() {
           )}
           <p className="tiny dim" style={{ margin: 0 }}>Budget {limits.planning_budget_kw} kW = the most GridGuard plans for. Ceiling {limits.ceiling_kw} kW = what the building's supply can safely give.</p>
           <div className="kpis">
-            <div className="kpi"><div className="eyebrow"><Flame style={{ width: 12, verticalAlign: -1 }} /> Heating</div><div className="v">{heating}<small>/ {twin.length}</small></div><div className="s">{queued} scheduled · {paused} paused</div></div>
+            <div className="kpi"><div className="eyebrow"><Flame style={{ width: 12, verticalAlign: -1 }} /> Heating</div><div className="v">{heating}<small>/ {twin.length}</small></div><div className="s">{queued} next slot · {paused} paused</div></div>
             <div className="kpi"><div className="eyebrow">Pump</div><div className="v">{building?.pump_kw ?? 0}<small>kW</small></div><div className="s">{building?.pump_kw ? 'running, capacity adjusted' : 'off'}</div></div>
             <div className={`kpi ${alerts.length ? 'alerting' : ''}`}><div className="eyebrow">Fault alerts</div><div className="v">{alerts.length}</div><div className="s">{alerts.length ? alerts.map((a) => a.flat_id).join(', ') : 'all clear'}</div></div>
             <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">on their own timers</div></div>

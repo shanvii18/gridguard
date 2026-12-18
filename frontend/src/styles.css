@@ -623,3 +623,24 @@ table.data tr.highlight td:first-child { box-shadow: inset 2px 0 0 var(--heat); 
 }
 
 .btn.btn-sm { padding: 5px 10px; font-size: 12px; }
+
+/* live feed paused banner (stale data must never look live) */
+.feed-banner { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; border: 1px solid #5c4300;
+  background: #1d1606; color: #ffd66b; font-size: 13px; line-height: 1.45; }
+.feed-banner span { color: #e8d3a0; }
+
+/* confirm dialog (admin preview) */
+.modal-back { position: fixed; inset: 0; z-index: 900; background: rgba(3,5,8,.72); display: grid; place-items: center; padding: 16px; }
+.modal { width: min(440px, 100%); background: var(--ink-1); border: 1px solid var(--line-2); border-radius: 14px; padding: 20px 20px 16px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.modal h3 { margin: 0 0 8px; font-size: 18px; }
+.modal p { margin: 0 0 6px; }
+
+/* benchmark: GridGuard vs individual timers */
+.vs-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 4px 0 18px; }
+.vs { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--ink-1); }
+.vs-nums { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 2px; flex-wrap: wrap; }
+.vs-nums .before { font-size: 18px; color: var(--text-2); text-decoration: line-through; text-decoration-color: #6c7a8c; }
+.vs-nums .arrow { color: var(--text-2); }
+.vs-nums .after { font-size: 30px; font-weight: 600; color: var(--heat); }
+.vs-nums .unit { font-size: 12px; color: var(--text-2); }

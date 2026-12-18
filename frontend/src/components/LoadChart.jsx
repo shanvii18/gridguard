@@ -27,18 +27,22 @@ export default function LoadChart({ trace, budgetKw, ceilingKw }) {
   const [table, setTable] = useState(false)
   const data = (trace || []).filter((r) => r.total_kw !== null)
   const peak = data.length ? Math.max(...data.map((d) => d.total_kw)) : null
+  // The title says what the chart really holds (e.g. 10 minutes of readings), not a fixed "2 hours".
+  const spanMin = data.length > 1 ? Math.round((new Date(data.at(-1).t) - new Date(data[0].t)) / 60000) : 0
+  const windowText = !data.length ? 'last 2 hours'
+    : spanMin >= 110 ? 'last 2 hours' : `${fmtTime(data[0].t)}–${fmtTime(data.at(-1).t)} IST (${Math.max(spanMin, 1)} min of readings)`
   return (
     <section className="panel">
       <div className="panel-head">
         <div>
-          <div className="eyebrow">Dynamic load balancing · last 2 hours</div>
+          <div className="eyebrow">Dynamic load balancing · {windowText}</div>
           <h2 style={{ marginTop: 6 }}>Building load (kW)</h2>
           <div className="sub">Geysers fill only the space under the {budgetKw} kW budget. {ceilingKw} kW is the supply ceiling.{peak != null && <> Peak in this window: <b className="num">{peak} kW</b>.</>}</div>
         </div>
         <button className="btn link" onClick={() => setTable((t) => !t)}>{table ? 'Show chart' : 'Show as table'}</button>
       </div>
       {data.length === 0 ? (
-        <p className="muted">No building telemetry in the last 2 hours. Start the simulator.</p>
+        <p className="muted">No building readings in the last 2 hours. The chart fills in as soon as the live feed resumes.</p>
       ) : table ? (
         <div style={{ maxHeight: 300, overflow: 'auto' }}>
           <table className="data">

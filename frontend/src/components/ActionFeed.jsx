@@ -61,9 +61,9 @@ export const ACTIONS = {
       ({ ok: true, detail: `${kw(c.before?.building?.headroom_kw)} → ${kw(c.data?.building?.headroom_kw)} available` }) },
     replanStep(),
   ] },
-  replan: { title: 'Replan now', needsLive: false, steps: [replanStep('Scheduler Lambda ran on every flat')] },
+  replan: { title: 'Replan now', needsLive: false, steps: [replanStep('Every flat re-planned (AWS Lambda)')] },
   inject_fault: { title: 'Simulate stuck thermostat', needsLive: true, flat: true,
-    note: 'Demo fast-forward: the simulator starts this geyser as if it had already been heating far past a normal cycle, so the alert shows in about a minute. In real life it is caught 8–14 min after a normal cycle would end.',
+    note: 'Demo fast-forward: this geyser starts as if it had already been heating far past a normal cycle, so the alert shows in about a minute. In real life it is caught 8–14 min after a normal cycle would end.',
     steps: [
     { id: 'draw', label: 'Geyser keeps drawing full power', wait: 90, check: (c) => {
       const t = flatOf(c.data, c.flat)
@@ -149,7 +149,7 @@ export function advance(run, data) {
     else {
       Object.assign(s, { status: 'wait', detail: r?.detail, progress: r?.progress })
       if (secs(prevAt, now) > (def.steps[i].wait ?? 60)) {
-        Object.assign(s, { status: 'fail', detail: 'no answer from the building yet. Is the simulator running?' })
+        Object.assign(s, { status: 'fail', detail: 'no answer from the building yet. Is the live feed on?' })
       }
       break
     }
@@ -163,10 +163,10 @@ export function startRun(action, flat, before) {
   const t0 = Date.now()
   const live = secs(lastSeenMs(before), t0) <= LIVE_SECONDS
   const steps = def.steps.map((s) => ({ id: s.id, label: s.label, status: 'todo' }))
-  const sent = { id: 'sent', label: action === 'replan' ? 'Scheduler Lambda invoked through the API' : 'Command sent through AWS IoT Core',
+  const sent = { id: 'sent', label: action === 'replan' ? 'Re-plan requested (API Gateway → AWS Lambda)' : 'Sent to the building through AWS IoT Core',
     status: 'ok', at: t0, detail: `${fmtTime(new Date(t0).toISOString())} IST` }
   if (def.needsLive && !live) {
-    steps[0] = { ...steps[0], status: 'fail', detail: `the simulator is not running (last message ${fmtTime(new Date(lastSeenMs(before) || t0).toISOString())} IST). Start it, then try again.` }
+    steps[0] = { ...steps[0], status: 'fail', detail: `the building isn't sending readings (last one ${fmtTime(new Date(lastSeenMs(before) || t0).toISOString())} IST). Try again once the feed is live.` }
   }
   return { id: t0, action, flat: def.flat ? flat : null, title: def.title, note: def.note, t0, before, sentStep: sent, steps,
     finished: steps.some((s) => s.status === 'fail') }
@@ -230,7 +230,7 @@ export function LiveBadge({ data, offline = false }) {
   }
   if (offline) return <span className="live-badge off">☁ Cloud offline · last message {age} s ago</span>
   return (
-    <span className="live-badge off">⏸ No live data{last ? ` since ${fmtTime(new Date(last).toISOString())} IST` : ''} · the simulator is not running</span>
+    <span className="live-badge off">⏸ Feed paused{last ? ` · last reading ${fmtTime(new Date(last).toISOString())} IST` : ''}</span>
   )
 }
 

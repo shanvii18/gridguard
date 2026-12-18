@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api'
+import { ConfirmProvider, useConfirm } from './Confirm'
 import { usePoll } from '../usePoll'
 import { fmtDate, fmtDateTime, fmtTime, nextIstOccurrence, toUtcIso } from '../time'
 import StatePill from './StatePill'
@@ -176,6 +177,7 @@ function Hero({ data }) {
 }
 
 function Controls({ data, onChanged, flatId }) {
+  const ask = useConfirm()
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
@@ -185,6 +187,7 @@ function Controls({ data, onChanged, flatId }) {
   const away = data.device.away_until && new Date(data.device.away_until) > new Date() ? data.device.away_until : null
 
   async function heatNow(level) {
+    if (!(await ask(`Start heating now (${level === 'quick' ? 'Quick warm, 40 °C' : 'Full hot, 55 °C'}).`))) return
     setBusy('heat')
     setErr('')
     setMsg('')
@@ -205,6 +208,7 @@ function Controls({ data, onChanged, flatId }) {
   }
 
   async function toggle() {
+    if (!(await ask(managed ? 'Switch GridGuard scheduling off: the geyser goes back to its own timer.' : 'Switch GridGuard scheduling back on.'))) return
     setBusy('mode')
     setErr('')
     setMsg('')
@@ -254,9 +258,11 @@ function Controls({ data, onChanged, flatId }) {
 
 /** P2 vacation mode (D9): no heating until the date you pick; your saved times start again after. */
 function Vacation({ away, flatId, busy, setBusy, setMsg, setErr, onChanged }) {
+  const ask = useConfirm()
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
   const [day, setDay] = useState(tomorrow)
   async function save(until) {
+    if (!(await ask(until ? `Start vacation mode until ${fmtDate(until)}: no heating until then.` : 'End vacation mode now.'))) return
     setBusy('away')
     setErr('')
     setMsg('')
@@ -299,9 +305,11 @@ function Vacation({ away, flatId, busy, setBusy, setMsg, setErr, onChanged }) {
 
 /** Saved times with a Remove button each; the scheduler then cancels what was planned for that time. */
 function SavedTimes({ requests, flatId, onChanged }) {
+  const ask = useConfirm()
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const remove = async (id) => {
+    if (!(await ask('Remove this saved time. Its planned heat-up is cancelled.'))) return
     setBusy(id); setErr('')
     try { await api.removeRequest(id, flatId); await onChanged() }
     catch { setErr('Could not remove it. Please try again.') }
@@ -360,6 +368,7 @@ function Calculator({ est, tariff }) {
 }
 
 function RequestForm({ onCreated, disabled, flatId }) {
+  const ask = useConfirm()
   const [time, setTime] = useState('07:30')
   const [preset, setPreset] = useState('weekdays')
   const [days, setDays] = useState(PRESETS.weekdays.days)
@@ -378,6 +387,7 @@ function RequestForm({ onCreated, disabled, flatId }) {
   }
   async function submit(e) {
     e.preventDefault()
+    if (!(await ask(`Save hot water by ${time} IST, ${target} °C (${PRESETS[preset]?.label?.toLowerCase?.() || 'selected days'}).`))) return
     setBusy(true)
     setError('')
     setMsg('')
@@ -432,6 +442,7 @@ export default function ResidentView({ name, flatId }) {
   const tariff = metrics?.limits?.tariff_inr_per_kwh
 
   return (
+    <ConfirmProvider flatId={flatId}>
     <main>
       {name && <div className="eyebrow">Good to see you, {name}</div>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -474,5 +485,6 @@ export default function ResidentView({ name, flatId }) {
         </>
       )}
     </main>
+    </ConfirmProvider>
   )
 }

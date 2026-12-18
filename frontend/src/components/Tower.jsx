@@ -21,12 +21,20 @@ const GAP = (X1 - X0 - 2 * 16 - PER * WIN_W) / (PER - 1)
 
 export const LABEL = { heating: 'Heating now', ready: 'Hot water ready', queued: 'Heats in the next slot',
   delayed: 'Delayed · building full', paused: 'Paused for building load', idle: 'Idle',
-  override: 'Manual override', alert: 'Suspected fault', no_data: 'No recent data', opt_out: 'Opted out (own timer)',
+  override: 'Manual override', alert: 'Suspected fault', no_data: 'No recent data', opt_out: 'Opted out · own timer',
   away: 'Away (vacation mode)' }
 
 // One colour per job (text never wears these; labels stay in text inks).
 export const TONE = { heating: '#ff9a2e', ready: '#ffe2a8', queued: '#ff8a1f', delayed: '#a8641e',
   override: '#ff5a1f', alert: '#ff2d3d', paused: '#6b4a2a' }
+
+/** The single source for every count on the control room (tiles, legend, building label). */
+export function twinCounts(twin) {
+  const n = {}
+  ;(twin || []).forEach((t) => { const c = cls(t); n[c] = (n[c] || 0) + 1 })
+  return n
+}
+const lit = (t, c) => c === 'opt_out' && t.kw > 0   // an opted-out geyser heating on its own timer
 
 const kwY = (kw) => GROUND - (Math.min(kw, SCALE_KW) / SCALE_KW) * (GROUND - TOP)
 
@@ -39,14 +47,14 @@ function cellXY(i) {
 export function cls(t) {
   const p = t.plan || {}
   if (t.alert) return 'alert'
-  if (t.state === 'override' || (t.mode === 'opt_out' && t.state === 'heating')) return 'override'
+  if (t.mode === 'opt_out') return 'opt_out'          // own timer; the window still glows while it draws power
+  if (t.state === 'override') return 'override'
   if (t.state === 'heating') return 'heating'
   if (t.state === 'paused') return 'paused'
   if (t.away) return 'away'
   if (p.eta) return 'delayed'
   if (t.state === 'queued' || p.next) return 'queued'
   if (p.ready) return 'ready'
-  if (t.mode === 'opt_out') return 'opt_out'
   return t.state === 'idle' ? 'idle' : 'no_data'
 }
 
@@ -60,7 +68,7 @@ const STROKE = { heating: '#ffc061', ready: '#fff1d0', queued: '#8a4d14', delaye
 const GLOW = { heating: [.65, 6], override: [.85, 9], alert: [.9, 10], ready: [.35, 4] }   // [opacity, spread]
 
 export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, ambient = false, selected, onSelect, compact = false,
-  pumpKw = null, offline = false, sweepKey = 0, flash = [] }) {
+  pumpKw = null, offline = false, sweepKey = 0, flash = [], readingAt = null }) {
   const [tip, setTip] = useState(null)
   const wrap = useRef(null)
   const [amb, setAmb] = useState(() => ambientTwin(0))
@@ -74,7 +82,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
 
   const flats = ambient ? amb : twin || []
   const load = ambient ? 30 + flats.filter((f) => f.state === 'heating').length * 2 : totalKw
-  const heating = flats.filter((f) => f.kw > 0).length
+  const counts = twinCounts(flats)
   const summary = useMemo(() => {
     const c = {}
     flats.forEach((f) => { const k = cls(f); c[k] = (c[k] || 0) + 1 })
@@ -151,7 +159,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
         {/* glow layer (behind windows) */}
         <g filter="url(#tw-glow)">
           {flats.map((t, i) => {
-            const c = cls(t)
+            const c = lit(t, cls(t)) ? 'override' : cls(t)
             if (!GLOW[c]) return null
             const [op, sp] = GLOW[c]
             const { x, y } = cellXY(i)
@@ -162,7 +170,8 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
 
         {/* windows */}
         {flats.map((t, i) => {
-          const c = cls(t)
+          const c0 = cls(t)
+          const c = lit(t, c0) ? 'override' : c0   // same look as an override (uncontrolled load), counted as opted out
           const { x, y, floor } = cellXY(i)
           return (
             <rect key={t.flat_id} className={`win ${c} ${selected === t.flat_id ? 'sel' : ''} ${flash.includes(t.flat_id) ? 'flash' : ''}`}
@@ -171,7 +180,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
 
               style={{ animationDelay: `${(i * 0.37) % 3}s` }}
               tabIndex={ambient ? -1 : 0}
-              aria-label={ambient ? undefined : `${t.flat_id}, floor ${floor}: ${t.alert ? 'suspected fault, ' : ''}${LABEL[c] || c}, ${t.kw} kW`}
+              aria-label={ambient ? undefined : `${t.flat_id}, floor ${floor}: ${t.alert ? 'suspected fault, ' : ''}${LABEL[c0] || c0}, ${t.kw} kW`}
               onMouseEnter={(e) => show(e, t)} onFocus={(e) => show(e, t)}
               onMouseLeave={() => setTip(null)} onBlur={() => setTip(null)}
               onClick={() => onSelect?.(t.flat_id)}
@@ -212,7 +221,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           <text x={X1 + 24} y={yCeil + 3} fontSize="10" fill="#ff8a95" fontFamily="var(--mono)">{ceilingKw} kW ceiling</text>
           <text x={X1 + 24} y={yBudget + 4} fontSize="11" fill="#d8f3ff" fontFamily="var(--mono)" fontWeight="500">{budgetKw} kW budget</text>
           {yLoad != null && !ambient && (
-            <text x={X1 + 24} y={Math.max(yLoad + 4, yBudget + 22)} fontSize="11" fill={over ? '#ff8a95' : '#ffad3b'} fontFamily="var(--mono)">▸ {load} kW now</text>
+            <text x={X1 + 24} y={Math.max(yLoad + 4, yBudget + 22)} fontSize="11" fill={over ? '#ff8a95' : '#ffad3b'} fontFamily="var(--mono)">▸ {load} kW{readingAt ? ` at ${fmtTime(readingAt)}` : ''}</text>
           )}
         </g>
 
@@ -261,7 +270,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
         {/* ground */}
         <line x1="24" x2={X1 + 60} y1={GROUND + 1} y2={GROUND + 1} stroke="#2a3646" />
         <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="10" fill="#4d5b6d" fontFamily="var(--mono)" letterSpacing="2">
-          {ambient ? 'GRIDGUARD · 50 FLATS' : `${heating} HEATING · ${flats.filter((f) => cls(f) === 'ready').length} READY · 50 FLATS`}
+          {ambient ? 'GRIDGUARD · 50 FLATS' : `${counts.heating || 0} HEATING · ${counts.ready || 0} READY · 50 FLATS`}
         </text>
       </svg>
       {tip && (
@@ -270,7 +279,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           <div className="muted"><i className="tip-dot" style={{ background: TONE[cls(tip.f)] || '#3a4656' }} />{LABEL[cls(tip.f)] || tip.f.state} · <b>{tip.f.kw}</b> kW</div>
           {tip.f.plan?.next && <div className="tiny" style={{ color: '#ffad4d' }}>next heat-up {fmtTime(tip.f.plan.next)} IST</div>}
           {tip.f.plan?.eta && <div className="tiny" style={{ color: '#e0a060' }}>earliest ready {fmtTime(tip.f.plan.eta)} IST</div>}
-          <div className="dim tiny">{tip.f.tank_l} L · {tip.f.rated_kw} kW · plan v{tip.f.plan_version}{tip.f.last_seen ? ` · seen ${fmtTime(tip.f.last_seen)} IST` : ''}</div>
+          <div className="dim tiny">{tip.f.tank_l} L · {tip.f.rated_kw} kW{tip.f.last_seen ? ` · seen ${fmtTime(tip.f.last_seen)} IST` : ''}</div>
         </div>
       )}
     </div>
@@ -278,8 +287,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
 }
 
 export function TowerLegend({ twin }) {
-  const n = {}
-  ;(twin || []).forEach((t) => { const c = cls(t); n[c] = (n[c] || 0) + 1 })
+  const n = twinCounts(twin)
   const items = [
     ['heating', 'radial-gradient(#fff1c9,#ffb347 45%,#e0631a)', '#ffc061'],
     ['ready', 'radial-gradient(#fffaf0,#ffe9bf 60%,#f2c77e)', '#fff1d0'],
