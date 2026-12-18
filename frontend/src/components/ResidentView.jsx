@@ -118,7 +118,7 @@ function Hero({ data }) {
   const st = liveStatus(data)
   const heating = st?.state === 'heating'
   const optedOut = data.device.mode === 'opt_out'
-  const ready = plan?.infeasible ? plan.eta : next?.ready_by || plan?.ready_at
+  const ready = plan?.infeasible ? plan.eta : next?.next_ready || next?.ready_by || plan?.ready_at
 
   return (
     <section className="r-hero" data-tour="hero">
@@ -145,7 +145,7 @@ function Hero({ data }) {
             </div>
             {plan.infeasible ? (
               <p className="lede"><span className="pill warning" style={{ marginRight: 8 }}>⚠ building at capacity</span>
-                {next ? `${fmtTime(next.ready_by)} was not possible: too many geysers need power at that time. ` : ''}This is the earliest time your water can be hot without overloading the building.</p>
+                {next ? `${fmtTime(next.next_ready || next.ready_by)} was not possible: too many geysers need power at that time. ` : ''}This is the earliest time your water can be hot without overloading the building.</p>
             ) : (
               <p className="lede">
                 {heating ? <><Flame style={{ width: 15, verticalAlign: -2, color: 'var(--heat)' }} /> Heating now. </> : null}
@@ -366,7 +366,7 @@ export default function ResidentView({ name, flatId }) {
                   <table className="data" style={{ marginTop: 10 }}>
                     <thead><tr><th>Hot by</th><th>Days</th><th>How hot</th></tr></thead>
                     <tbody>{data.requests.map((r) => (
-                      <tr key={r.request_id}><td className="mono">{fmtTime(r.ready_by)} IST</td><td>{repeatText(r.repeat_days)}</td><td>{r.target_c} °C</td></tr>
+                      <tr key={r.request_id}><td className="mono">{fmtTime(r.next_ready || r.ready_by)} IST</td><td>{repeatText(r.repeat_days)}</td><td>{r.target_c} °C</td></tr>
                     ))}</tbody>
                   </table>
                 )}

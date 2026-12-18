@@ -281,3 +281,17 @@ def test_twin_plan_summary_without_plan(env):
     _seed_live(t)
     assert all(x["plan"] == {"next": None, "ready": False, "eta": None}
                for x in call("GET /metrics", "admin")[1]["twin"])
+
+
+def test_my_plan_shows_a_routines_next_time_not_a_past_one(env):
+    # NOW = 01:00Z Fri 18 Dec (06:30 IST). A Mon–Fri 01:10 IST routine stored with today's 01:10 (already past)
+    # and a one-off at 07:30 IST today: the routine's next time is Mon 21 Dec 01:10 IST, so the one-off comes first.
+    t, _, _ = env
+    t["requests"].put_item(Item={"request_id": "rt", "flat_id": "F01", "ready_by": "2026-12-17T19:40:00Z",
+                                 "target_c": Decimal(55), "repeat_days": ["mon", "tue", "wed", "thu", "fri"],
+                                 "priority": "normal"})
+    t["requests"].put_item(Item={"request_id": "one", "flat_id": "F01", "ready_by": "2026-12-18T02:00:00Z",
+                                 "target_c": Decimal(55), "repeat_days": [], "priority": "normal"})
+    reqs = call("GET /my-plan", "f01")[1]["requests"]
+    assert [(r["request_id"], r["next_ready"]) for r in reqs] == [("one", "2026-12-18T02:00:00Z"),
+                                                                  ("rt", "2026-12-20T19:40:00Z")]

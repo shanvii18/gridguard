@@ -33,7 +33,7 @@ from gridguard_shared.contract import (BUILDING_ID, DEMO_ACTIONS, DEMO_ACTIONS_N
                                        BuildingLoad, ContractError, Device, Request, parse_utc, plan_command)
 from gridguard_shared.fault import threshold_kwh
 from gridguard_shared.physics import heating_time_s, ideal_energy_kwh, DEFAULT_LOSS_FACTOR
-from gridguard_shared.scheduler import CEILING_KW, MAX_SEGMENTS, PLANNING_BUDGET_KW, to_iso
+from gridguard_shared.scheduler import CEILING_KW, MAX_SEGMENTS, PLANNING_BUDGET_KW, next_deadline, to_iso
 
 log = logging.getLogger()
 log.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
@@ -209,7 +209,12 @@ def get_my_plan(event, who):
     flat_id = _target_flat(who, _query(event).get("flat_id"))
     now = mv.utc_now()
     device = _device(flat_id)
-    requests = sorted(_active_requests(flat_id, now), key=lambda r: r["ready_by"])
+    # Each request with its NEXT ready time (a routine's stored ready_by can be a past occurrence), soonest first.
+    requests = []
+    for r in _active_requests(flat_id, now):
+        nxt = next_deadline(Request.from_dict(r), now)
+        requests.append({**r, "next_ready": to_iso(nxt) if nxt else None})
+    requests.sort(key=lambda r: r["next_ready"] or "9999")
     t = aws.latest_item("telemetry", "flat_id", flat_id)
     alert = aws.table("alerts").get_item(Key={"flat_id": flat_id, "alert_key": "OPEN"}).get("Item")
     target = float(requests[0]["target_c"]) if requests else float(os.environ.get("DEFAULT_TARGET_C", "55"))
