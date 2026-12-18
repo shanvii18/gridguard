@@ -7,7 +7,7 @@ import { MOCK } from '../config'
 import { DoorIn, Key, Mail, Shield } from './icons'
 import PasswordField from './PasswordField'
 import HeroLanding from './HeroLanding'
-import LandingSections from './LandingSections'
+import { BuildingsSection, BuiltOnAws, FaqSection, Footer, HowSection, ImpactSection, ProductSection, SafetySection } from './LandingSections'
 
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
 
@@ -44,6 +44,11 @@ export default function AuthScreen({ onSignedIn }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+
+  function toCard(s) {
+    go(s)
+    document.getElementById('auth-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
 
   function go(s) {
     setStep(s)
@@ -134,9 +139,18 @@ export default function AuthScreen({ onSignedIn }) {
   )
 
   return (
-    <div className="auth">
-      <HeroLanding />
+    <div className="landing">
+      <HeroLanding onDemo={() => toCard('choose')} onSignIn={() => toCard('signin')} />
+      <ProductSection />
+      <HowSection />
 
+      <section className="land-sec demo-sec" id="demo" aria-labelledby="demo-h">
+        <div className="demo-copy">
+          <div className="eyebrow">Live demo</div>
+          <h2 id="demo-h" className="land-h">Try the live building.</h2>
+          <p className="land-tag">A simulated 50-flat building runs on AWS right now. Create a resident account in under a minute and set your own ready-by time, or sign in as building management.</p>
+          <BuiltOnAws />
+        </div>
       <section className="auth-card" id="auth-card" aria-live="polite">
         {step === 'choose' && (
           <>
@@ -264,7 +278,13 @@ export default function AuthScreen({ onSignedIn }) {
           </form>
         )}
       </section>
-      <LandingSections />
+      </section>
+
+      <ImpactSection />
+      <SafetySection />
+      <BuildingsSection />
+      <FaqSection />
+      <Footer />
     </div>
   )
 }

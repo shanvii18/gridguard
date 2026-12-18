@@ -11,3 +11,6 @@ export const config = {
 // Mock mode: explicit opt-in, or automatically when AWS isn't configured yet.
 // The UI shows a permanent "DEMO DATA" banner in this mode so it is never mistaken for live AWS data.
 export const MOCK = env.VITE_USE_MOCK === 'true' || !config.apiBaseUrl || !config.userPoolId || !config.clientId
+
+// Pilot enquiries (landing page "Talk to us about a pilot"). Placeholder until the team sets a real inbox.
+export const PILOT_EMAIL = import.meta.env.VITE_PILOT_EMAIL || 'pilot@gridguard.example'

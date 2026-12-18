@@ -23,3 +23,19 @@ export function Logo({ size = 30 }) {
     </svg>
   )
 }
+
+/** Simple line icons for the AWS services we use (our own drawings, not AWS logos). */
+export function AwsIcon({ k }) {
+  const p = {
+    iot: <><circle cx="12" cy="12" r="2.5" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14" /></>,
+    lambda: <path d="M6 20l6-11M9 4h2.5L18 20" />,
+    db: <><ellipse cx="12" cy="6" rx="7" ry="2.5" /><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" /></>,
+    clock: <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></>,
+    api: <path d="M4 8h12l-3-3M20 16H8l3 3" />,
+    key: <><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M17 6l3 3" /></>,
+    web: <><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16" /></>,
+    chart: <path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-7" />,
+    stack: <path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5" />,
+  }[k]
+  return <svg {...S({ className: 'aws-ic' })}>{p}</svg>
+}

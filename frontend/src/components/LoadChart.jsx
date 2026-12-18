@@ -3,10 +3,11 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Too
 import { fmtTime } from '../time'
 
 // Stack order bottom→top: uncontrollable base, pump, then the load GridGuard schedules.
+export const SERIES_COLORS = { base: '#7b8cde', pump: '#26b0a3', geysers: '#e07a1f' }   // shared with the power gauge
 const SERIES = [
-  { key: 'base_kw', label: 'Base load', color: '#7b8cde' },
-  { key: 'pump_kw', label: 'Water pump', color: '#26b0a3' },
-  { key: 'geysers_kw', label: 'Geysers', color: '#e07a1f' },
+  { key: 'base_kw', label: 'Base load', color: SERIES_COLORS.base },
+  { key: 'pump_kw', label: 'Water pump', color: SERIES_COLORS.pump },
+  { key: 'geysers_kw', label: 'Geysers', color: SERIES_COLORS.geysers },
 ]
 
 function Tip({ active, payload, label }) {
@@ -23,7 +24,7 @@ function Tip({ active, payload, label }) {
   )
 }
 
-export default function LoadChart({ trace, budgetKw, ceilingKw }) {
+export default function LoadChart({ trace, budgetKw, ceilingKw, stale = false, seenIso = null }) {
   const [table, setTable] = useState(false)
   const data = (trace || []).filter((r) => r.total_kw !== null)
   const peak = data.length ? Math.max(...data.map((d) => d.total_kw)) : null
@@ -32,11 +33,11 @@ export default function LoadChart({ trace, budgetKw, ceilingKw }) {
   const windowText = !data.length ? 'last 2 hours'
     : spanMin >= 110 ? 'last 2 hours' : `${fmtTime(data[0].t)}–${fmtTime(data.at(-1).t)} IST (${Math.max(spanMin, 1)} min of readings)`
   return (
-    <section className="panel">
+    <section className={`panel lchart ${stale ? 'stale' : ''}`}>
       <div className="panel-head">
         <div>
-          <div className="eyebrow">Dynamic load balancing · {windowText}</div>
-          <h2 style={{ marginTop: 6 }}>Building load (kW)</h2>
+          <div className="eyebrow">Over time · {windowText}{stale && seenIso ? ` · feed paused since ${fmtTime(seenIso)} IST` : ''}</div>
+          <h2 style={{ marginTop: 6 }}>Building load over time (kW, simulated)</h2>
           <div className="sub">Geysers fill only the space under the {budgetKw} kW budget. {ceilingKw} kW is the supply ceiling.{peak != null && <> Peak in this window: <b className="num">{peak} kW</b>.</>}</div>
         </div>
         <button className="btn link" onClick={() => setTable((t) => !t)}>{table ? 'Show chart' : 'Show as table'}</button>
@@ -64,17 +65,17 @@ export default function LoadChart({ trace, budgetKw, ceilingKw }) {
                 ))}
               </defs>
               <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="t" tickFormatter={fmtTime} stroke="#8592a3" tick={{ fontSize: 11 }} minTickGap={40} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
-              <YAxis domain={[0, 80]} ticks={[0, 20, 40, 60, 80]} stroke="#8592a3" tick={{ fontSize: 11 }} width={34} tickLine={false} axisLine={false} />
+              <XAxis dataKey="t" tickFormatter={fmtTime} stroke="#8592a3" tick={{ fontSize: 12 }} minTickGap={48} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
+              <YAxis domain={[0, 80]} ticks={[0, 20, 40, 60, 80]} stroke="#8592a3" tick={{ fontSize: 12 }} width={44} tickLine={false} axisLine={false} tickFormatter={(v) => (v === 80 ? '80 kW' : v)} />
               <Tooltip content={<Tip />} cursor={{ stroke: '#9eabbb', strokeWidth: 1 }} />
               {SERIES.map((s) => (
                 <Area key={s.key} type="stepAfter" dataKey={s.key} stackId="1" stroke={s.color} strokeWidth={2}
                   fill={`url(#lc-${s.key})`} isAnimationActive={false} />
               ))}
               <ReferenceLine y={budgetKw} stroke="#d8f3ff" strokeWidth={1.5}
-                label={{ value: `${budgetKw} kW budget`, position: 'right', fill: '#d8f3ff', fontSize: 11, dy: 8, fontFamily: 'var(--mono)' }} />
+                label={{ value: `${budgetKw} kW budget`, position: 'right', fill: '#d8f3ff', fontSize: 12, dy: 8, fontFamily: 'var(--mono)' }} />
               <ReferenceLine y={ceilingKw} stroke="#ff4d5e" strokeDasharray="2 4"
-                label={{ value: `${ceilingKw} kW ceiling`, position: 'right', fill: '#ff8a95', fontSize: 11, dy: -8, fontFamily: 'var(--mono)' }} />
+                label={{ value: `${ceilingKw} kW ceiling`, position: 'right', fill: '#ff8a95', fontSize: 12, dy: -8, fontFamily: 'var(--mono)' }} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

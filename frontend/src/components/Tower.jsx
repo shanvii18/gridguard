@@ -68,7 +68,7 @@ const STROKE = { heating: '#ffc061', ready: '#fff1d0', queued: '#8a4d14', delaye
 const GLOW = { heating: [.65, 6], override: [.85, 9], alert: [.9, 10], ready: [.35, 4] }   // [opacity, spread]
 
 export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, ambient = false, selected, onSelect, compact = false,
-  pumpKw = null, offline = false, sweepKey = 0, flash = [], readingAt = null }) {
+  pumpKw = null, offline = false, sweepKey = 0, flash = [] }) {
   const [tip, setTip] = useState(null)
   const wrap = useRef(null)
   const [amb, setAmb] = useState(() => ambientTwin(0))
@@ -80,7 +80,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
     return () => clearInterval(id)
   }, [ambient])
 
-  const flats = ambient ? amb : twin || []
+  const flats = useMemo(() => (ambient ? amb : twin || []), [ambient, amb, twin])
   const load = ambient ? 30 + flats.filter((f) => f.state === 'heating').length * 2 : totalKw
   const counts = twinCounts(flats)
   const summary = useMemo(() => {
@@ -220,9 +220,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           <line x1={X0 - 4} x2={X1 + 18} y1={yBudget} y2={yBudget} stroke="#e8f8ff" strokeWidth="1.4" />
           <text x={X1 + 24} y={yCeil + 3} fontSize="10" fill="#ff8a95" fontFamily="var(--mono)">{ceilingKw} kW ceiling</text>
           <text x={X1 + 24} y={yBudget + 4} fontSize="11" fill="#d8f3ff" fontFamily="var(--mono)" fontWeight="500">{budgetKw} kW budget</text>
-          {yLoad != null && !ambient && (
-            <text x={X1 + 24} y={Math.max(yLoad + 4, yBudget + 22)} fontSize="11" fill={over ? '#ff8a95' : '#ffad3b'} fontFamily="var(--mono)">▸ {load} kW{readingAt ? ` at ${fmtTime(readingAt)}` : ''}</text>
-          )}
+          {/* the number itself lives in the power gauge (one place for "right now"); the haze shows the level */}
         </g>
 
         {/* fault rings: a pulsing red ring around every flat with an open alert */}

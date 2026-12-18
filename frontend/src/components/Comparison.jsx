@@ -42,8 +42,8 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
     <section className="panel">
       <div className="panel-head">
         <div>
-          <div className="eyebrow">Benchmark · {benchmark.scenarios} seeded mornings · identical inputs</div>
-          <h2 style={{ marginTop: 6 }}>Unmanaged vs individual timers vs GridGuard</h2>
+          <div className="eyebrow">Same mornings, different strategies (modelled) · {benchmark.scenarios} simulated mornings</div>
+          <h2 style={{ marginTop: 6 }}>GridGuard vs individual timers <span className="muted" style={{ fontWeight: 400 }}>(and no coordination)</span></h2>
           <div className="sub">Same ready-by times, tanks, base-load and pump traces for every mode. Modelled, not measured.</div>
         </div>
         {redT !== undefined && (

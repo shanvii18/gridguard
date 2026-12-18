@@ -8,6 +8,7 @@ import { Bolt, Flame } from './icons'
 import { LIVE_SECONDS } from './ActionFeed'
 import { Skeleton, StateBox } from './States'
 import PowerRing from './PowerRing'
+import { SERIES_COLORS } from './LoadChart'
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const DAY_LABEL = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
@@ -482,13 +483,13 @@ export default function ResidentView({ name, flatId }) {
               <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} flatId={flatId} />
               {metrics?.building && (
                 <PowerRing title="Your building right now" budget={metrics.limits.planning_budget_kw} ceiling={metrics.limits.ceiling_kw}
-                  centerLabel="kW shared use (not geysers)"
+                  centerLabel="kW of shared use"
                   parts={[
-                    { label: 'Lifts, lights, common areas', kw: metrics.building.base_kw ?? 0, tone: 'dim' },
-                    { label: 'Water pump', kw: metrics.building.pump_kw ?? 0, tone: 'mid' },
-                    { label: 'Other', kw: metrics.building.other_kw ?? 0, tone: 'mid' },
+                    { label: 'Lifts, lights, common areas', kw: metrics.building.base_kw ?? 0, color: SERIES_COLORS.base, keep: true },
+                    { label: 'Water pump', kw: metrics.building.pump_kw ?? 0, color: SERIES_COLORS.pump, keep: true },
+                    { label: 'Other building loads', kw: metrics.building.other_kw ?? 0, color: '#b39ddb' },
                   ]}
-                  caption="The spare part is what all the geysers share. GridGuard fits every heat-up inside it, so the building never trips." />
+                  caption="Simulated building. The spare part is what all the managed geysers share; GridGuard fits every heat-up inside it, so the building never trips." />
               )}
             </div>
             <div className="stack">
@@ -498,9 +499,6 @@ export default function ResidentView({ name, flatId }) {
                 <h2 style={{ marginTop: 6 }}>Your saved times</h2>
                 {data.requests.length === 0 ? <p className="muted">Nothing saved yet. Pick a time on the left and press Save.</p> : (
                   <SavedTimes requests={data.requests} flatId={flatId} onChanged={refresh} />
-                )}
-                {metrics?.building && (
-                  <p className="footnote">Spare power in the building right now: <b className="mono">{metrics.building.headroom_kw} kW</b> for geysers (the building's safe limit is {metrics.limits.planning_budget_kw} kW).</p>
                 )}
               </section>
               <Calculator est={data.heating_estimate} tariff={tariff} />

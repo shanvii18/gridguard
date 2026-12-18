@@ -104,8 +104,14 @@ export default function App() {
           <Logo />
           <span className="word">Grid<em>Guard</em></span>
         </div>
+        {session === null && (
+          <nav className="top-nav" aria-label="Main">
+            <a href="#product">Product</a><a href="#how">How it works</a><a href="#buildings">For buildings</a><a href="#safety">Safety</a>
+            <a href="#demo" className="nav-cta">Live demo</a>
+          </nav>
+        )}
         <div className="right">
-          <Clock />
+          {session && <Clock />}
           {session?.role === 'admin' && <ViewSwitch view={view} setView={setView} flat={asFlat} setFlat={setAsFlat} />}
           {session && (
             <>

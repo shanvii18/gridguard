@@ -4,35 +4,17 @@ import { usePoll } from '../usePoll'
 import { fmtDateTime, fmtTime } from '../time'
 import ActionFeed, { ACTIONS, LiveBadge, advance, lastSeenMs, LIVE_SECONDS, startRun, useReplanPulse } from './ActionFeed'
 import Comparison from './Comparison'
-import LoadChart from './LoadChart'
+import LoadChart, { SERIES_COLORS } from './LoadChart'
 import ResidentsPanel from './ResidentsPanel'
 import Tower, { TowerLegend, LABEL, cls as twinClass, twinCounts } from './Tower'
 import { Bolt, Flame } from './icons'
 import { Skeleton, StateBox } from './States'
 import PowerRing from './PowerRing'
 
+const TABS = [['live', 'Live'], ['manage', 'Manage'], ['insights', 'Insights']]
 const PAUSE_SECONDS = 300   // no reading for 5 min → "Live feed paused" banner
 
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
-
-function Meter({ parts, budget, ceiling, max = 80 }) {
-  const pct = (v) => `${(Math.min(v, max) / max) * 100}%`
-  return (
-    <div>
-      <div className="meter" role="img" aria-label={parts.map((p) => `${p.label} ${p.kw} kW`).join(', ')}>
-        <div className="fill" style={{ width: pct(parts.reduce((a, p) => a + p.kw, 0)) }}>
-          {parts.map((p) => <span key={p.label} style={{ width: `${(p.kw / Math.max(0.01, parts.reduce((a, x) => a + x.kw, 0))) * 100}%`, background: p.color }} />)}
-        </div>
-        <span className="mark budget" style={{ left: pct(budget) }} />
-        <span className="mark ceiling" style={{ left: pct(ceiling) }} />
-      </div>
-      <div className="meter-labels"><span>0</span><span style={{ marginLeft: 'auto', marginRight: 12 }}>budget {budget} · ceiling {ceiling} kW</span><span>{max}</span></div>
-      <div className="legend" style={{ marginTop: 6 }}>
-        {parts.map((p) => <span key={p.label}><span className="swatch" style={{ background: p.color }} />{p.label} <b className="num">{p.kw}</b></span>)}
-      </div>
-    </div>
-  )
-}
 
 function Alerts({ alerts }) {
   return (
@@ -201,6 +183,8 @@ export default function AdminView() {
   const { data, error, loading, refresh } = usePoll(() => api.metrics(false), run && !run.finished ? 2500 : 8000)
   const [flat, setFlat] = useState('F07')
   const [table, setTable] = useState(false)
+  const [tab, setTab] = useState(() => sessionStorage.getItem('gg-tab') || 'live')
+  function pickTab(k) { setTab(k); sessionStorage.setItem('gg-tab', k); window.scrollTo({ top: 0 }) }
   const pulse = useReplanPulse(data)
   const [toast, setToast] = useState(null)
   const [cloudOff, setCloudOff] = useState(false)
@@ -236,94 +220,89 @@ export default function AdminView() {
   const paused5 = !seenMs || (Date.now() - seenMs) / 1000 > PAUSE_SECONDS     // feed paused: say so at the top
   const seenIso = seenMs ? new Date(seenMs).toISOString() : null
 
+  const agoMin = seenMs ? Math.max(1, Math.round((Date.now() - seenMs) / 60000)) : null
+  const spare = total == null ? null : limits.planning_budget_kw - total
+
   return (
-    <main>
+    <main className="cr">
+      <div className="cr-tabs" role="tablist" aria-label="Control room sections">
+        {TABS.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`cr-tab ${tab === k ? 'on' : ''}`} onClick={() => pickTab(k)}>
+            {label}{k === 'manage' && alerts.length > 0 && <span className="cr-badge" aria-label={`${alerts.length} open alerts`}>{alerts.length}</span>}
+          </button>
+        ))}
+        <span className={`feed-state ${paused5 ? 'paused' : stale ? 'slow' : 'ok'}`} role="status">
+          <i aria-hidden="true" />{paused5 ? 'Live feed: paused' : stale ? 'Live feed: slow' : 'Live feed: connected'}
+        </span>
+      </div>
       {error && <p className="error" role="alert">{error} (showing last data)</p>}
       {paused5 && !offline && (
         <div className="feed-banner" role="status">
-          <b>Live feed paused</b>{seenIso ? <> · last reading {fmtTime(seenIso)} IST</> : ' · no readings yet'}.
-          <span> The building view and figures below show that reading, not the present.</span>
+          <b>Live feed paused</b>{seenIso ? <> · last reading {fmtTime(seenIso)} IST, {agoMin} min ago</> : ' · no readings yet'}.
+          <span> Everything below shows that reading, not the present.</span>
         </div>
       )}
-      <section className="hero">
-        <div>
-          <div className="panel-head" style={{ marginBottom: 4 }}>
-            <div className="eyebrow">Digital twin · 50 flats</div>
-            <button className="btn link" onClick={() => setTable((t) => !t)}>{table ? 'Show building' : 'Show as table'}</button>
-          </div>
-          {table ? <TwinTable twin={twin} /> : (
-            <>
-              <div style={{ position: 'relative' }} data-tour="tower">
-                <Tower twin={twin} totalKw={total} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} selected={flat} onSelect={setFlat}
-                  pumpKw={building?.pump_kw ?? 0} offline={offline} sweepKey={pulse.key} flash={pulse.flats} readingAt={stale ? seenIso : null} />
-                {toast && <div className="tower-toast" role="status" key={pulse.key}>↻ {toast}</div>}
-              </div>
-              <TowerLegend twin={twin} />
-            </>
-          )}
-        </div>
-        <div className="hero-side">
-          <div data-tour="load">
-            <div className="eyebrow">{stale ? `Last building reading · ${fmtTime(new Date(seenMs).toISOString())} IST` : 'Building load now'}</div>
-            <div className="bignum" style={{ marginTop: 10 }}>
-              <span className="v num" style={{ color: over ? '#ff8a95' : undefined }}>{total ?? '–'}</span>
-              <span className="u">kW</span>
-              <span className="of">/ {limits.planning_budget_kw} budget</span>
+
+      {tab === 'live' && <>
+        <section className="hero">
+          <div>
+            <div className="panel-head" style={{ marginBottom: 4 }}>
+              <div className="eyebrow">Digital twin · 50 flats{stale && seenIso ? ` · at ${fmtTime(seenIso)} IST` : ''}</div>
+              <button className="btn link" onClick={() => setTable((t) => !t)}>{table ? 'Show building' : 'Show as table'}</button>
             </div>
-            <p className="hero-title" style={{ marginTop: 14 }}>
-              {total == null ? 'Waiting for building telemetry.' : over
-                ? <>Above budget. <em>Pausing eligible heating.</em></>
-                : stale ? <><em>{(limits.planning_budget_kw - total).toFixed(1)} kW</em> was spare at that reading.</>
-                : <><em>{(limits.planning_budget_kw - total).toFixed(1)} kW</em> spare under the budget.</>}
-            </p>
-            {building && <p className="muted small" style={{ margin: '8px 0 0' }}>
-              Geysers {stale ? 'could use' : 'may use'} up to <b className="mono">{building.headroom_kw} kW</b>{stale ? '' : ' right now'}: {limits.planning_budget_kw} kW budget − {building.base_kw} kW base − {building.pump_kw} kW pump.
-            </p>}
-            <Forecast f={data.forecast} stale={stale} />
-            {building?.cold_wave && !stale && <p className="cold-chip">Cold wave · inlet ≈ {building.inlet_c} °C · heat-ups take longer, so heating starts earlier <span className="dim">(approximate)</span></p>}
+            {table ? <TwinTable twin={twin} /> : (
+              <>
+                <div style={{ position: 'relative' }} data-tour="tower">
+                  <Tower twin={twin} totalKw={total} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} selected={flat} onSelect={setFlat}
+                    pumpKw={building?.pump_kw ?? 0} offline={offline} sweepKey={pulse.key} flash={pulse.flats} />
+                  {toast && <div className="tower-toast" role="status" key={pulse.key}>↻ {toast}</div>}
+                </div>
+                <TowerLegend twin={twin} />
+              </>
+            )}
           </div>
-          {latest && (
-            <Meter budget={limits.planning_budget_kw} ceiling={limits.ceiling_kw} parts={[
-              { label: 'Base', kw: latest.base_kw ?? 0, color: 'var(--series-1)' },
-              { label: 'Pump', kw: latest.pump_kw ?? 0, color: 'var(--series-2)' },
-              { label: 'Geysers', kw: latest.geysers_kw ?? 0, color: 'var(--series-3)' },
-            ]} />
-          )}
-          <p className="tiny dim" style={{ margin: 0 }}>Budget {limits.planning_budget_kw} kW = the most GridGuard plans for. Ceiling {limits.ceiling_kw} kW = what the building's supply can safely give.</p>
-          <div className="kpis">
-            <div className="kpi"><div className="eyebrow"><Flame style={{ width: 12, verticalAlign: -1 }} /> Heating</div><div className="v">{heating}<small>/ {twin.length}</small></div><div className="s">{queued} next slot · {paused} paused</div></div>
-            <div className="kpi"><div className="eyebrow">Pump</div><div className="v">{building?.pump_kw ?? 0}<small>kW</small></div><div className="s">{building?.pump_kw ? 'running, capacity adjusted' : 'off'}</div></div>
-            <div className={`kpi ${alerts.length ? 'alerting' : ''}`}><div className="eyebrow">Fault alerts</div><div className="v">{alerts.length}</div><div className="s">{alerts.length ? alerts.map((a) => a.flat_id).join(', ') : 'all clear'}</div></div>
-            <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">on their own timers</div></div>
+          <div className="hero-side">
+            <div data-tour="load">
+              <PowerRing big stale={stale}
+                title={stale && seenIso ? `Power at the last reading · ${fmtTime(seenIso)} IST` : 'Power right now'}
+                budget={limits.planning_budget_kw} ceiling={limits.ceiling_kw}
+                parts={latest ? [
+                  { label: 'Base load', kw: latest.base_kw ?? 0, color: SERIES_COLORS.base, keep: true },
+                  { label: 'Water pump', kw: latest.pump_kw ?? 0, color: SERIES_COLORS.pump, keep: true },
+                  { label: 'Geysers', kw: latest.geysers_kw ?? 0, color: SERIES_COLORS.geysers, glow: true, keep: true },
+                ] : []}>
+                <p className="hero-title" style={{ margin: 0 }}>
+                  {total == null ? 'Waiting for the building to report.' : over
+                    ? <>Above budget. <em>Pausing eligible heating.</em></>
+                    : <><em>{spare.toFixed(1)} kW</em> spare under the budget{stale ? ' at that reading' : ''}.</>}
+                </p>
+                <Forecast f={data.forecast} stale={stale} />
+                {building?.cold_wave && !stale && <p className="cold-chip">Cold wave · inlet ≈ {building.inlet_c} °C · heat-ups take longer, so heating starts earlier <span className="dim">(approximate)</span></p>}
+              </PowerRing>
+            </div>
+            <div className="kpis kpis-3">
+              <div className="kpi"><div className="eyebrow"><Flame style={{ width: 12, verticalAlign: -1 }} /> Heating</div><div className="v">{heating}<small>/ {twin.length}</small></div><div className="s">{queued} next slot · {paused} paused</div></div>
+              <div className={`kpi ${alerts.length ? 'alerting' : ''}`}><div className="eyebrow">Fault alerts</div><div className="v">{alerts.length}</div><div className="s">{alerts.length ? alerts.map((a) => a.flat_id).join(', ') : 'all clear'}</div></div>
+              <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">on their own timers</div></div>
+            </div>
+            <DemoControls data={data} flat={flat} setFlat={setFlat} run={run} setRun={setRun} refresh={refresh} offline={offline} />
+            <p className="footnote" style={{ margin: 0 }}>Updated {fmtDateTime(data.generated_at)} · click a window to see that flat · building load is simulated</p>
           </div>
-          <DemoControls data={data} flat={flat} setFlat={setFlat} run={run} setRun={setRun} refresh={refresh} offline={offline} />
-          <p className="footnote" style={{ margin: 0 }}>Updated {fmtDateTime(data.generated_at)} · click a window to see that flat</p>
-        </div>
-      </section>
+        </section>
+        <LoadChart trace={trace} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} stale={stale} seenIso={seenIso} />
+      </>}
 
-      <LoadChart trace={trace} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} />
-
-      <div className="grid-2">
-        <div className="stack">
+      {tab === 'manage' && (
+        <div className="grid-2">
           <Alerts alerts={alerts} />
-          {latest && (
-            <PowerRing title={stale ? `Power at the last reading · ${fmtTime(new Date(seenMs).toISOString())} IST` : 'Power right now'} stale={stale}
-              budget={limits.planning_budget_kw} ceiling={limits.ceiling_kw}
-              parts={[
-                { label: 'Base load (lifts, lights, common areas)', kw: latest.base_kw ?? 0, tone: 'dim' },
-                { label: 'Water pump', kw: latest.pump_kw ?? 0, tone: 'mid' },
-                { label: 'Geysers', kw: latest.geysers_kw ?? 0, tone: 'hot' },
-              ]}
-              caption={`Marks: ${limits.planning_budget_kw} kW = GridGuard's planning budget · ${limits.ceiling_kw} kW = the supply's safe ceiling.`} />
-          )}
-        </div>
-        <div className="stack">
-          <Report />
           <ResidentsPanel />
         </div>
-      </div>
+      )}
 
-      <div data-tour="comparison"><Comparison benchmark={data.benchmark} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} tariff={limits.tariff_inr_per_kwh} /></div>
+      {tab === 'insights' && <>
+        <div data-tour="comparison"><Comparison benchmark={data.benchmark} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} tariff={limits.tariff_inr_per_kwh} /></div>
+        <Report />
+      </>}
       <p className="footnote">Simulated building of 50 flats with virtual geysers. Building figures are planning assumptions, not measured site data.</p>
     </main>
   )
