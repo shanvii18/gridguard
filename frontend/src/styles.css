@@ -1227,3 +1227,16 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   .pilot p { font-size: 14px; }
   .pilot-foot { margin-top: 16px; gap: 14px; }
 }
+
+/* Control room: "Try this" as one thin line that opens on tap */
+.try-line { border: 1px solid #4a3818; background: #100e0a; border-radius: 14px; margin-bottom: 16px; }
+.try-bar { display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+.try-toggle { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; text-align: left; font: inherit; }
+.try-toggle b { font-size: 15px; font-weight: 600; }
+.try-toggle:focus-visible { outline: 2px solid var(--cold); outline-offset: 2px; border-radius: 8px; }
+.try-hint { font-size: 13px; color: var(--text-3); white-space: nowrap; }
+.try-arrow { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--heat); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.try-arrow.open { transform: rotate(90deg); }
+.try-line .try-list { margin: 0; padding: 12px 16px 16px; border-top: 1px solid #2a2418; }
+.try-needs { font-style: normal; font-size: 12px; color: #ffc46b; }
+@media (prefers-reduced-motion: reduce) { .try-arrow { transition: none; } }

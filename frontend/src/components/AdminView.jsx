@@ -255,7 +255,7 @@ export default function AdminView({ onResidentView }) {
       )}
 
       {tab === 'live' && <>
-        <TryThis done={tried} onDo={(i) => {
+        <TryThis done={tried} paused={paused5} onDo={(i) => {
           if (i.act === 'demo') { setDemoOpen(true); setTimeout(() => document.querySelector('[data-tour="demo"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }
           if (i.act === 'insights') { markTried('insights'); pickTab('insights') }
           if (i.act === 'resident') { markTried('resident'); onResidentView?.() }
