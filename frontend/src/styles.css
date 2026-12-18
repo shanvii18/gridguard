@@ -837,7 +837,15 @@ details.advanced .chev { color: var(--text-2); transition: transform .2s; }
 .feed-state.paused i { background: #8592a3; box-shadow: none; }
 @media (max-width: 560px) { .cr-tabs { top: 93px; } .cr-tab { padding: 7px 12px; font-size: 13px; } .feed-state { flex-basis: 100%; margin-left: 4px; } }
 .kpis.kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 560px) { .kpis.kpis-3 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) {
+  .kpis.kpis-3 { gap: 8px; }
+  .kpis.kpis-3 .kpi { padding: 12px 10px; min-width: 0; }
+  .kpis.kpis-3 .kpi .v { font-size: 22px; }
+  .kpis.kpis-3 .kpi .v small { font-size: 12px; margin-left: 2px; }
+  .kpis.kpis-3 .kpi .v.kh { gap: 6px; }
+  .kpis.kpis-3 .kpi .v.kh svg { width: 22px; height: 22px; }
+  .kpis.kpis-3 .kpi .eyebrow { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
 .lchart.stale .recharts-surface { opacity: .55; }
 .pring .hero-title { font-size: clamp(24px, 2.2vw, 32px); }
 

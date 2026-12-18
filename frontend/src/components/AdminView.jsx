@@ -299,7 +299,7 @@ export default function AdminView({ onResidentView }) {
             <div className="kpis kpis-3">
               <div className="kpi"><div className="eyebrow"><Flame style={{ width: 12, verticalAlign: -1 }} /> Heating</div><div className="v">{heating}<small>/ {twin.length}</small></div><div className="s">{queued} next slot · {paused} paused</div></div>
               <div className={`kpi kpi-health ${alerts.length ? 'alerting' : ''}`}><div className="eyebrow">Geyser health</div><div className="v kh"><HealthMark alerts={alerts.length} size={34} />{alerts.length ? alerts.length : 'OK'}</div><div className="s">{alerts.length ? `fault: ${alerts.map((a) => a.flat_id).join(', ')}` : 'all 50 healthy'}</div></div>
-              <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">on their own timers</div></div>
+              <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">own timers</div></div>
             </div>
             <DemoControls data={data} flat={flat} setFlat={setFlat} run={run} setRun={setRun} refresh={refresh} offline={offline} open={demoOpen} setOpen={setDemoOpen} />
             <p className="footnote" style={{ margin: 0 }}>Updated {fmtDateTime(data.generated_at)} · click a window to see that flat · building load is simulated</p>
