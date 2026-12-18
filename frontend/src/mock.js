@@ -51,8 +51,19 @@ function twin(geysersKw) {
     return { flat_id: f, mode: managed ? 'managed' : 'opt_out', plan_version: 3 + (i % 4) + (state.bumps[f] || 0), tank_l: tank,
       rated_kw: 2, state: st, kw: st === 'heating' || st === 'override' ? 2 : 0, last_seen: seenAt(),
       energy_kwh: state.fault === f ? faultEnergy() : st === 'heating' ? +(seeded(i + k) * 0.8).toFixed(2) : 0,
-      threshold_kwh: threshold, alert: state.fault === f && faultEnergy() > threshold }
+      threshold_kwh: threshold, alert: state.fault === f && faultEnergy() > threshold,
+      plan: mockPlan(st, i, k) }
   })
+}
+
+// Demo-mode plan summary so every twin colour shows: idle flats that already heated are "ready",
+// a few are delayed with an ETA (building full), queued ones start in the next slot.
+function mockPlan(st, i, k) {
+  const r = seeded(i * 3 + k)
+  const at = (min) => toUtcIso(new Date(Date.now() + min * 60000))
+  if (st === 'queued') return { next: at(5 + Math.round(r * 20)), ready: false, eta: r > 0.85 ? at(70) : null }
+  if (st === 'idle') return { next: null, ready: r > 0.35, eta: null }
+  return { next: null, ready: false, eta: null }
 }
 
 // Mock-only time compression so the demo feed can be tried without AWS: a stuck thermostat passes its

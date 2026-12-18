@@ -134,6 +134,23 @@ def _latest_plan(flat_id: str) -> dict[str, Any] | None:
             "eta": infeasible[-1]["end"] if infeasible else None}
 
 
+READY_HOLD_H = 3   # a finished plan counts as "hot water ready" for this long
+
+
+def _twin_plan(flat_id: str, now: datetime) -> dict[str, Any]:
+    """Small plan summary for one twin window: next heating start, ready (all heating done), or ETA."""
+    plan = _latest_plan(flat_id)
+    if not plan:
+        return {"next": None, "ready": False, "eta": None}
+    now_iso = to_iso(now)
+    heat = [s for s in plan["segments"] if s["status"] in ("scheduled", "active", "done")]
+    upcoming = [s["start"] for s in heat if s["start"] > now_iso]
+    ended = bool(heat) and all(s["end"] <= now_iso for s in heat)
+    ready = ended and not plan["infeasible"] and \
+        parse_utc(heat[-1]["end"], "end") >= now - timedelta(hours=READY_HOLD_H)
+    return {"next": min(upcoming) if upcoming else None, "ready": ready, "eta": plan["eta"]}
+
+
 def _open_alerts() -> list[dict[str, Any]]:
     return [aws.from_ddb(a) for a in aws.scan_all("alerts") if a.get("alert_key") == "OPEN"]
 
@@ -222,7 +239,9 @@ def get_metrics(event, who):
                      "last_seen": last["timestamp"] if last else None, "alert": d.flat_id in alert_flats,
                      # for the live fault demo: this cycle's energy vs the D1 threshold at the default target
                      "energy_kwh": last.get("energy_kwh", 0.0) if last else 0.0,
-                     "threshold_kwh": round(threshold_kwh(d.tank_l, INLET_C, DEFAULT_TARGET_C), 2)})
+                     "threshold_kwh": round(threshold_kwh(d.tank_l, INLET_C, DEFAULT_TARGET_C), 2),
+                     # for the twin colours: ready (heated, plan done), next start (blue line), ETA (delayed)
+                     "plan": _twin_plan(d.flat_id, now)})
     out.update(open_alerts=alerts, twin=twin,
                load_trace=mv.load_trace(flat_rows, rows_since(BUILDING_ID), since, now))
     if _query(event).get("report") in ("1", "true"):

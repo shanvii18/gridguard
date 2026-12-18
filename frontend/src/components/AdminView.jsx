@@ -6,7 +6,7 @@ import ActionFeed, { ACTIONS, LiveBadge, advance, lastSeenMs, LIVE_SECONDS, star
 import Comparison from './Comparison'
 import LoadChart from './LoadChart'
 import ResidentsPanel from './ResidentsPanel'
-import Tower, { TowerLegend, LABEL } from './Tower'
+import Tower, { TowerLegend, LABEL, cls as twinClass } from './Tower'
 import { Bolt, Flame } from './icons'
 
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
@@ -162,7 +162,7 @@ function TwinTable({ twin }) {
       <table className="data">
         <thead><tr><th>Flat</th><th>State</th><th>kW</th><th>Tank</th><th>Mode</th><th>Plan</th></tr></thead>
         <tbody>{twin.map((t) => (
-          <tr key={t.flat_id}><td>{t.flat_id}{t.alert ? ' ⚠' : ''}</td><td>{LABEL[t.state] || t.state}</td><td>{t.kw}</td><td>{t.tank_l} L</td><td>{t.mode === 'opt_out' ? 'opted out' : 'managed'}</td><td>v{t.plan_version}</td></tr>
+          <tr key={t.flat_id}><td>{t.flat_id}{t.alert ? ' ⚠' : ''}</td><td>{LABEL[twinClass(t)] || t.state}</td><td>{t.kw}</td><td>{t.tank_l} L</td><td>{t.mode === 'opt_out' ? 'opted out' : 'managed'}</td><td>v{t.plan_version}</td></tr>
         ))}</tbody>
       </table>
     </div>
@@ -219,7 +219,7 @@ export default function AdminView() {
                   pumpKw={building?.pump_kw ?? 0} offline={offline} sweepKey={pulse.key} flash={pulse.flats} />
                 {toast && <div className="tower-toast" role="status" key={pulse.key}>↻ {toast}</div>}
               </div>
-              <TowerLegend />
+              <TowerLegend twin={twin} />
             </>
           )}
         </div>

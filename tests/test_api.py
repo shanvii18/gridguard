@@ -257,3 +257,27 @@ def test_opt_in_privacy_and_validation(env):
     assert call("POST /my-device", "admin", body={"mode": "opt_out"})[0] == 400       # admin must name a flat
     s, b = call("POST /my-device", "admin", body={"mode": "managed", "flat_id": "F01"})
     assert s == 200 and b["changed"] is False
+
+
+def test_twin_plan_summary_ready_next_and_eta(env):
+    # NOW = 01:00Z. F01 finished heating at 00:40 → ready (green); F02 starts at 01:20 → next (blue line);
+    # F03 is infeasible with ETA 02:30 (delayed).
+    t, _, _ = env
+    def put(flat, start, end, status, v=1):
+        t["plans"].put_item(Item={"flat_id": flat, "plan_key": f"{v:08d}#{start}", "start": start, "end": end,
+                                  "version": Decimal(v), "valid_until": end, "status": status})
+    put("F01", "2026-12-18T00:10:00Z", "2026-12-18T00:40:00Z", "scheduled")
+    put("F02", "2026-12-18T01:20:00Z", "2026-12-18T01:50:00Z", "scheduled")
+    put("F03", "2026-12-18T02:00:00Z", "2026-12-18T02:30:00Z", "infeasible")
+    _seed_live(t)
+    twin = {x["flat_id"]: x["plan"] for x in call("GET /metrics", "admin")[1]["twin"]}
+    assert twin["F01"] == {"next": None, "ready": True, "eta": None}
+    assert twin["F02"] == {"next": "2026-12-18T01:20:00Z", "ready": False, "eta": None}
+    assert twin["F03"]["eta"] == "2026-12-18T02:30:00Z" and not twin["F03"]["ready"]
+
+
+def test_twin_plan_summary_without_plan(env):
+    t, _, _ = env
+    _seed_live(t)
+    assert all(x["plan"] == {"next": None, "ready": False, "eta": None}
+               for x in call("GET /metrics", "admin")[1]["twin"])

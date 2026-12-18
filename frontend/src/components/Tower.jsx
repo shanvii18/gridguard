@@ -3,7 +3,9 @@ import { fmtTime } from '../time'
 
 /**
  * The building IS the gauge (playbook #05 digital twin + #03 load balancing):
- * 10 floors × 5 flats. Each window is a flat's geyser: amber glow = heating, breathing = queued, etc.
+ * 10 floors × 5 flats. Each window is a flat's geyser, coloured by what it is doing:
+ * orange = heating now (fill rises with the cycle), green = hot water ready, blue line = heats in the next slot,
+ * gold dashed = delayed (building full, has an ETA), magenta = manual override, red = suspected fault.
  * Behind the facade a warm haze rises to the building's current load (0 kW at the ground, 80 kW at the roof),
  * and the 68 kW planning budget is the glowing ceiling line across the facade.
  */
@@ -16,8 +18,13 @@ const FLOOR_H = (GROUND - TOP) / FLOORS
 const WIN_W = 38, WIN_H = 26
 const GAP = (X1 - X0 - 2 * 16 - PER * WIN_W) / (PER - 1)
 
-export const LABEL = { heating: 'Heating', queued: 'Scheduled', paused: 'Paused for building load', idle: 'Idle',
-  override: 'Manual override', no_data: 'No recent data', opt_out: 'Opted out (own timer)' }
+export const LABEL = { heating: 'Heating now', ready: 'Hot water ready', queued: 'Heats in the next slot',
+  delayed: 'Delayed · building full', paused: 'Paused for building load', idle: 'Idle',
+  override: 'Manual override', alert: 'Suspected fault', no_data: 'No recent data', opt_out: 'Opted out (own timer)' }
+
+// One colour per job (text never wears these; labels stay in text inks).
+export const TONE = { heating: '#ff9a2e', ready: '#3ddc84', queued: '#4da3ff', delayed: '#ffc83d',
+  override: '#ff3ea5', alert: '#ff3b4f', paused: '#7e9bb8' }
 
 const kwY = (kw) => GROUND - (Math.min(kw, SCALE_KW) / SCALE_KW) * (GROUND - TOP)
 
@@ -27,17 +34,29 @@ function cellXY(i) {
   return { x: X0 + 16 + col * (WIN_W + GAP), y: GROUND - (floor + 1) * FLOOR_H + (FLOOR_H - WIN_H) / 2, floor: floor + 1 }
 }
 
-function cls(t) {
+export function cls(t) {
+  const p = t.plan || {}
   if (t.alert) return 'alert'
-  if (t.mode === 'opt_out' && t.state !== 'heating' && t.state !== 'override') return 'opt_out'
-  return t.state || 'no_data'
+  if (t.state === 'override' || (t.mode === 'opt_out' && t.state === 'heating')) return 'override'
+  if (t.state === 'heating') return 'heating'
+  if (t.state === 'paused') return 'paused'
+  if (p.eta) return 'delayed'
+  if (t.state === 'queued' || p.next) return 'queued'
+  if (p.ready) return 'ready'
+  if (t.mode === 'opt_out') return 'opt_out'
+  return t.state === 'idle' ? 'idle' : 'no_data'
 }
 
 const FILL = {
-  heating: 'url(#tw-heat)', override: 'url(#tw-heat)', queued: 'url(#tw-queued)', paused: '#16273a',
-  idle: 'url(#tw-glass)', no_data: '#0a0d12', opt_out: 'url(#tw-hatch)', alert: 'url(#tw-alert)',
+  heating: 'url(#tw-heat-bg)', override: 'url(#tw-override)', ready: 'url(#tw-ready)', queued: 'url(#tw-glass)',
+  delayed: 'url(#tw-delayed)', paused: '#15202c', idle: 'url(#tw-glass)', no_data: '#0a0d12', opt_out: 'url(#tw-hatch)',
+  alert: 'url(#tw-alert)',
 }
-const STROKE = { queued: '#a86a1c', paused: '#4f86b8', override: '#ffffff', no_data: '#1e2834', alert: '#ff4d5e' }
+const STROKE = { heating: '#ffb45c', ready: '#3ddc84', queued: '#2b4766', delayed: '#ffc83d', paused: '#7e9bb8',
+  override: '#ff8fcf', no_data: '#1e2834', alert: '#ff6b78' }
+const GLOW = { heating: [.6, 6], override: [.85, 9], alert: [.9, 10], ready: [.42, 4] }   // [opacity, spread]
+// Share of a normal heating cycle done: D1 threshold = 1.3 × modelled energy, so modelled = threshold / 1.3.
+const cycleShare = (t) => (t.threshold_kwh ? Math.max(.08, Math.min(1, (t.energy_kwh || 0) / (t.threshold_kwh / 1.3))) : .5)
 
 export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, ambient = false, selected, onSelect, compact = false,
   pumpKw = null, offline = false, sweepKey = 0, flash = [] }) {
@@ -81,7 +100,13 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           <radialGradient id="tw-heat" cx="50%" cy="55%" r="75%">
             <stop offset="0" stopColor="#fff1c9" /><stop offset=".35" stopColor="#ffc35c" /><stop offset=".8" stopColor="#ff8a1f" /><stop offset="1" stopColor="#e0631a" />
           </radialGradient>
-          <linearGradient id="tw-queued" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b2810" /><stop offset="1" stopColor="#24180a" /></linearGradient>
+          <linearGradient id="tw-heat-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a1d08" /><stop offset="1" stopColor="#5a2a0a" /></linearGradient>
+          <linearGradient id="tw-fill" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#ff7a12" /><stop offset=".7" stopColor="#ffb347" /><stop offset="1" stopColor="#fff1c9" /></linearGradient>
+          <radialGradient id="tw-override" cx="50%" cy="50%" r="75%"><stop offset="0" stopColor="#ffd6ee" /><stop offset=".45" stopColor="#ff5cb8" /><stop offset="1" stopColor="#c2187a" /></radialGradient>
+          <radialGradient id="tw-ready" cx="50%" cy="55%" r="80%"><stop offset="0" stopColor="#c9ffe0" /><stop offset=".5" stopColor="#3ddc84" /><stop offset="1" stopColor="#14834a" /></radialGradient>
+          <pattern id="tw-delayed" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="8" height="8" fill="#231c08" /><line x1="0" y1="0" x2="0" y2="8" stroke="#5a4712" strokeWidth="3" />
+          </pattern>
           <linearGradient id="tw-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#18212c" /><stop offset=".5" stopColor="#111821" /><stop offset="1" stopColor="#0d131a" /></linearGradient>
           <linearGradient id="tw-alert" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff8a95" /><stop offset="1" stopColor="#d61f33" /></linearGradient>
           <pattern id="tw-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -131,13 +156,14 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
         })}
 
         {/* glow layer (behind windows) */}
-        <g filter="url(#tw-glow)" opacity=".85">
+        <g filter="url(#tw-glow)">
           {flats.map((t, i) => {
             const c = cls(t)
-            if (!['heating', 'override', 'alert'].includes(c)) return null
+            if (!GLOW[c]) return null
+            const [op, sp] = GLOW[c]
             const { x, y } = cellXY(i)
-            return <rect key={t.flat_id} x={x - 4} y={y - 4} width={WIN_W + 8} height={WIN_H + 8} rx="6"
-              fill={c === 'alert' ? '#ff4d5e' : '#ff9a2e'} opacity={c === 'alert' ? .8 : .65} />
+            return <rect key={t.flat_id} className={`halo ${c}`} x={x - sp} y={y - sp} width={WIN_W + 2 * sp} height={WIN_H + 2 * sp} rx="7"
+              fill={TONE[c]} opacity={op} style={{ animationDelay: `${(i * 0.29) % 2}s` }} />
           })}
         </g>
 
@@ -148,8 +174,8 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           return (
             <rect key={t.flat_id} className={`win ${c} ${selected === t.flat_id ? 'sel' : ''} ${flash.includes(t.flat_id) ? 'flash' : ''}`}
               x={x} y={y} width={WIN_W} height={WIN_H} rx="3"
-              fill={FILL[c] || FILL.idle} stroke={STROKE[c] || '#1f2a37'} strokeWidth={c === 'override' ? 1.2 : 1}
-              strokeDasharray={c === 'paused' || c === 'override' ? '3 2' : undefined}
+              fill={FILL[c] || FILL.idle} stroke={STROKE[c] || '#1f2a37'} strokeWidth={c === 'delayed' || c === 'override' ? 1.4 : 1}
+              strokeDasharray={c === 'paused' || c === 'delayed' ? '3 2' : undefined}
               style={{ animationDelay: `${(i * 0.37) % 3}s` }}
               tabIndex={ambient ? -1 : 0}
               aria-label={ambient ? undefined : `${t.flat_id}, floor ${floor}: ${t.alert ? 'suspected fault, ' : ''}${LABEL[c] || c}, ${t.kw} kW`}
@@ -159,8 +185,45 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect?.(t.flat_id) } }} />
           )
         })}
+        {/* window details (no pointer events): heat fill rising with the cycle, blue "next slot" line,
+            ready tick, override bolt */}
+        <g pointerEvents="none">
+          {flats.map((t, i) => {
+            const c = cls(t)
+            const { x, y } = cellXY(i)
+            if (c === 'heating') {
+              const h = Math.max(4, (WIN_H - 4) * cycleShare(t))
+              return (
+                <g key={`d${t.flat_id}`}>
+                  <rect x={x + 2} y={y + WIN_H - 2 - h} width={WIN_W - 4} height={h} rx="2" fill="url(#tw-fill)" className="tw-fillbar" />
+                  <rect x={x + 2} y={y + WIN_H - 2 - h} width={WIN_W - 4} height="2" fill="#fff6dc" opacity=".9" className="tw-shimmer"
+                    style={{ animationDelay: `${(i * 0.41) % 1.6}s` }} />
+                </g>
+              )
+            }
+            if (c === 'queued') return (
+              <g key={`d${t.flat_id}`}>
+                <line x1={x + 3} x2={x + WIN_W - 3} y1={y + WIN_H + 3} y2={y + WIN_H + 3} stroke="#4da3ff" strokeWidth="5" strokeLinecap="round" opacity=".35" filter="url(#tw-line)" />
+                <line className="tw-next" x1={x + 3} x2={x + WIN_W - 3} y1={y + WIN_H + 3} y2={y + WIN_H + 3} stroke="#7cc0ff" strokeWidth="2" strokeLinecap="round"
+                  strokeDasharray="6 4" style={{ animationDelay: `${(i * 0.23) % 1.2}s` }} />
+              </g>
+            )
+            if (c === 'ready') return (
+              <path key={`d${t.flat_id}`} d={`M${x + WIN_W / 2 - 6} ${y + WIN_H / 2} l4 4 l8 -8`} fill="none" stroke="#06331b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            )
+            if (c === 'override') return (
+              <path key={`d${t.flat_id}`} className="tw-bolt" d={`M${x + WIN_W / 2 + 2} ${y + 4} l-7 10 h5 l-2 8 l7 -10 h-5 z`} fill="#fff" opacity=".95" />
+            )
+            if (c === 'delayed') return (
+              <text key={`d${t.flat_id}`} x={x + WIN_W / 2} y={y + WIN_H / 2 + 4} textAnchor="middle" fontSize="11" fill="#ffd970" fontFamily="var(--mono)">⏱</text>
+            )
+            return null
+          })}
+        </g>
+
         {/* window mullions for idle glass */}
         {flats.map((t, i) => {
+          if (!['idle', 'queued', 'paused', 'no_data'].includes(cls(t))) return null
           const { x, y } = cellXY(i)
           return <line key={`m${t.flat_id}`} x1={x + WIN_W / 2} x2={x + WIN_W / 2} y1={y + 2} y2={y + WIN_H - 2} stroke="#000" strokeOpacity=".25" pointerEvents="none" />
         })}
@@ -224,13 +287,15 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
         {/* ground */}
         <line x1="24" x2={X1 + 60} y1={GROUND + 1} y2={GROUND + 1} stroke="#2a3646" />
         <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="10" fill="#4d5b6d" fontFamily="var(--mono)" letterSpacing="2">
-          {ambient ? 'GRIDGUARD · 50 FLATS' : `${heating} HEATING · 50 FLATS`}
+          {ambient ? 'GRIDGUARD · 50 FLATS' : `${heating} HEATING · ${flats.filter((f) => cls(f) === 'ready').length} READY · 50 FLATS`}
         </text>
       </svg>
       {tip && (
         <div className="tower-tip" style={{ left: tip.x, top: tip.y }}>
           <div><b>{tip.f.flat_id}</b> · floor {cellXY(flats.indexOf(tip.f)).floor}{tip.f.alert && <span style={{ color: '#ff8a95' }}> · ⚠ suspected fault</span>}</div>
-          <div className="muted">{LABEL[cls(tip.f) === 'alert' ? tip.f.state : cls(tip.f)] || tip.f.state} · <b>{tip.f.kw}</b> kW</div>
+          <div className="muted"><i className="tip-dot" style={{ background: TONE[cls(tip.f)] || '#3a4656' }} />{LABEL[cls(tip.f)] || tip.f.state} · <b>{tip.f.kw}</b> kW</div>
+          {tip.f.plan?.next && <div className="tiny" style={{ color: '#9fd0ff' }}>next heat-up {fmtTime(tip.f.plan.next)} IST</div>}
+          {tip.f.plan?.eta && <div className="tiny" style={{ color: '#ffd970' }}>earliest ready {fmtTime(tip.f.plan.eta)} IST</div>}
           <div className="dim tiny">{tip.f.tank_l} L · {tip.f.rated_kw} kW · plan v{tip.f.plan_version}{tip.f.last_seen ? ` · seen ${fmtTime(tip.f.last_seen)} IST` : ''}</div>
         </div>
       )}
@@ -238,19 +303,29 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
   )
 }
 
-export function TowerLegend() {
+export function TowerLegend({ twin }) {
+  const n = {}
+  ;(twin || []).forEach((t) => { const c = cls(t); n[c] = (n[c] || 0) + 1 })
   const items = [
-    ['heating', 'radial-gradient(#ffe2a0, #ff8a1f)', 'Heating'],
-    ['queued', '#3b2810', 'Scheduled', '#a86a1c'],
-    ['paused', '#16273a', 'Paused', '#4f86b8'],
-    ['idle', '#151d27', 'Idle'],
-    ['opt_out', 'repeating-linear-gradient(45deg,#10161e 0 3px,#2a3646 3px 5px)', 'Opted out'],
-    ['alert', '#e0313f', '⚠ Suspected fault'],
+    ['heating', 'linear-gradient(0deg,#ff7a12 0 60%,#3a1d08 60%)', '#ffb45c'],
+    ['ready', 'radial-gradient(#c9ffe0,#3ddc84 55%,#14834a)', '#3ddc84'],
+    ['queued', 'linear-gradient(#111821 0 70%,#7cc0ff 70%)', '#2b4766'],
+    ['delayed', 'repeating-linear-gradient(45deg,#231c08 0 3px,#5a4712 3px 5px)', '#ffc83d'],
+    ['override', 'radial-gradient(#ffd6ee,#ff5cb8 50%,#c2187a)', '#ff8fcf'],
+    ['alert', 'linear-gradient(#ff8a95,#d61f33)', '#ff6b78'],
+    ['paused', '#15202c', '#7e9bb8'],
+    ['idle', '#151d27', '#2a3646'],
+    ['opt_out', 'repeating-linear-gradient(45deg,#10161e 0 3px,#2a3646 3px 5px)', '#2a3646'],
   ]
+  const short = { heating: 'Heating now', ready: 'Hot water ready', queued: 'Next slot', delayed: 'Delayed (ETA)',
+    override: 'Manual override', alert: 'Suspected fault', paused: 'Paused', idle: 'Idle', opt_out: 'Opted out' }
   return (
     <div className="tower-legend">
-      {items.map(([k, bg, label, border]) => (
-        <span key={k}><i style={{ background: bg, border: `1px solid ${border || '#2a3646'}` }} />{label}</span>
+      {items.map(([k, bg, border]) => (
+        <span key={k} className={`lg ${k} ${twin && !n[k] ? 'zero' : ''}`}>
+          <i style={{ background: bg, borderColor: border, boxShadow: TONE[k] && k !== 'paused' ? `0 0 8px ${TONE[k]}88` : 'none' }} />
+          {short[k]}{twin ? <b>{n[k] || 0}</b> : null}
+        </span>
       ))}
     </div>
   )
@@ -261,7 +336,9 @@ function ambientTwin(k) {
   return Array.from({ length: 50 }, (_, i) => {
     const phase = Math.sin(i * 12.9898 + k * 0.35) * 43758.5453
     const r = phase - Math.floor(phase)
-    const state = r > 0.7 ? 'heating' : r > 0.58 ? 'queued' : 'idle'
-    return { flat_id: `F${String(i + 1).padStart(2, '0')}`, state, kw: state === 'heating' ? 2 : 0, mode: 'managed' }
+    const state = r > 0.68 ? 'heating' : r > 0.56 ? 'queued' : 'idle'
+    const plan = { next: null, ready: state === 'idle' && r > 0.3, eta: null }
+    return { flat_id: `F${String(i + 1).padStart(2, '0')}`, state, kw: state === 'heating' ? 2 : 0, mode: 'managed', plan,
+      energy_kwh: +(r * 1.0).toFixed(2), threshold_kwh: 1.22 }
   })
 }
