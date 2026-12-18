@@ -141,25 +141,25 @@ export default function AuthScreen({ onSignedIn }) {
         {step === 'choose' && (
           <>
             <div className="eyebrow">Welcome</div>
-            <h2 style={{ marginTop: 10 }}>Are you already living here?</h2>
-            <p className="lede">Choose the option that fits you. Building management uses the same sign-in.</p>
+            <h2 style={{ marginTop: 10 }}>Live here already?</h2>
+            <p className="lede">Residents and building managers sign in here.</p>
             <button className="choice" onClick={() => go('signin')}>
               <span className="ic" style={{ color: 'var(--heat)' }}><Key /></span>
-              <span><div className="t1">Yes, I already have a GridGuard login</div><div className="t2">Sign in with your email and password</div></span>
+              <span><div className="t1">I have an account</div><div className="t2">Sign in with email</div></span>
               <span className="arrow">→</span>
             </button>
             <button className="choice" onClick={() => go('signup')}>
               <span className="ic" style={{ color: 'var(--cold)' }}><DoorIn /></span>
-              <span><div className="t1">I'm new here / just moved in</div><div className="t2">Create your account and go straight to your flat</div></span>
+              <span><div className="t1">I'm new here</div><div className="t2">Create an account for your flat</div></span>
               <span className="arrow">→</span>
             </button>
             {!MOCK && (
               <div className="quick-enter">
-                <div className="eyebrow">Just looking around?</div>
-                <p className="footnote">Try GridGuard with sample data. No account needed, and nothing you press changes the real building.</p>
-                <div className="row">
-                  <a className="btn ghost" href="/?demo=admin">Demo: building manager</a>
-                  <a className="btn ghost" href="/?demo=resident">Demo: resident</a>
+                <div className="eyebrow">Just looking?</div>
+                <p className="footnote">Try it with sample data. Nothing you press changes the real building.</p>
+                <div className="row demo-row">
+                  <a className="btn ghost" href="/?demo=admin">Manager demo</a>
+                  <a className="btn ghost" href="/?demo=resident">Resident demo</a>
                 </div>
               </div>
             )}

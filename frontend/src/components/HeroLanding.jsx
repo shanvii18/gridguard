@@ -75,9 +75,9 @@ function PeakStory() {
         <text className="ps-gg-lab ps-lab heat strong" x={x(30)} y={y(gridguard[30]) - 10}>GridGuard · under budget</text>
       </svg>
       <figcaption>
-        <span><i className="sw un" />Every geyser on at once</span>
-        <span><i className="sw gg" />Same hot water, scheduled by GridGuard</span>
-        <span className="dim">One simulated morning · modelled, not measured</span>
+        <span><i className="sw un" />Without GridGuard</span>
+        <span><i className="sw gg" />With GridGuard (same hot water)</span>
+        <span className="dim">A simulated morning · not measured</span>
       </figcaption>
     </figure>
   )
@@ -169,15 +169,15 @@ export default function HeroLanding() {
       <div className="hl-actions">
         <a className="btn primary hl-cta" href="#auth-card">Get started ↓</a>
         <a className="btn ghost hl-try" href="/?demo=admin">Try the demo</a>
-        <span className="hl-try-note">sample data, no sign-in</span>
+        <span className="hl-try-note">No sign-in needed</span>
       </div>
 
       <div className="hl-stats">
-        <Stat value={Math.round(BENCH.peakCutVsUnmanagedPct)} prefix="−" suffix="%" label="lower morning peak than no coordination" tone="heat" />
-        <Stat value={BENCH.overSupply.gridguard} suffix={` / ${BENCH.mornings}`} label={`mornings over the ${CEILING} kW supply (${BENCH.overSupply.unmanaged} with no coordination)`} tone="cold" />
+        <Stat value={Math.round(BENCH.peakCutVsUnmanagedPct)} prefix="−" suffix="%" label="smaller morning peak than without GridGuard" tone="heat" />
+        <Stat value={BENCH.overSupply.gridguard} suffix={` / ${BENCH.mornings}`} label={`mornings over the supply limit (${BENCH.overSupply.unmanaged} without GridGuard)`} tone="cold" />
         <Stat value={BENCH.onTime.gridguard} decimals={1} suffix="%" label="hot water ready on time" tone="good" />
       </div>
-      <p className="hl-foot">{BENCH.mornings} simulated mornings × {BENCH.flats} flats, same inputs for every mode · modelled, not measured</p>
+      <p className="hl-foot">Tested on {BENCH.mornings} simulated mornings · not measured</p>
     </section>
   )
 }
