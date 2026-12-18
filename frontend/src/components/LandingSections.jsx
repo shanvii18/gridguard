@@ -42,27 +42,68 @@ export function ProductSection() {
   )
 }
 
-const STEPS = [
-  ['Say when', 'Residents set a ready-by time once, like "hot by 7:30 on weekdays", or tap Heat now.', 'clock'],
-  ['GridGuard plans', 'Every few minutes it fits all heat-ups under the 68 kW budget, earliest deadline first.', 'plan'],
-  ['Geysers follow', 'Each geyser keeps its own copy of the plan, so it stays safe even if the internet drops.', 'plug'],
-]
+/* How it works as a short exchange: resident -> GridGuard (with its slot on a mini timeline) -> geyser.
+   Plays once when it scrolls into view; Replay plays it again. Reduced motion: everything shown at once. */
+const STEP_MS = 1400
 
-function StepIcon({ k }) {
-  const p = { clock: <><circle cx="16" cy="16" r="11" /><path d="M16 9v7l5 3" /></>,
-    plan: <><rect x="5" y="7" width="22" height="18" rx="3" /><path d="M5 13h22M11 18h5M11 21h9" /></>,
-    plug: <><path d="M11 5v6M21 5v6M8 11h16v4a8 8 0 0 1-16 0zM16 23v5" /></> }[k]
-  return <svg viewBox="0 0 32 32" className="step-ic" aria-hidden="true">{p}</svg>
+function HowChat() {
+  const box = useRef(null)
+  const timers = useRef([])
+  const [step, setStep] = useState(0)
+
+  const play = () => {
+    timers.current.forEach(clearTimeout)
+    timers.current = []
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setStep(3); return }
+    setStep(0)
+    ;[1, 2, 3].forEach((s, i) => timers.current.push(setTimeout(() => setStep(s), 300 + i * STEP_MS)))
+  }
+
+  useEffect(() => {
+    const el = box.current
+    if (!el || !('IntersectionObserver' in window)) { play(); return undefined }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { play(); io.disconnect() } }, { threshold: 0.35 })
+    io.observe(el)
+    const t = timers.current
+    return () => { io.disconnect(); t.forEach(clearTimeout) }
+  }, [])
+
+  const cls = (n) => `hc-step${step >= n ? ' on' : ''}`
+  const fill = step >= 3 ? 100 : step >= 2 ? 45 : 0
+  return (
+    <div className="hc" ref={box}>
+      <ol className="hc-list">
+        <li className={`${cls(1)} hc-right`}>
+          <span className="hc-who">1 · Resident</span>
+          <p className="hc-msg">I need hot water by <b>7:30</b> on weekdays.</p>
+        </li>
+        <li className={`${cls(2)} hc-gg`}>
+          <span className="hc-who">2 · GridGuard</span>
+          <div className="hc-msg">
+            <p>Done. Your geyser heats <b>6:45–7:15</b>, so the building stays under its power limit.</p>
+            <div className="hc-tl" role="img" aria-label="Timeline from 6:30 to 7:30: heating from 6:45 to 7:15, ready by 7:30">
+              <div className="hc-track"><div className="hc-slot"><i style={{ width: `${fill}%` }} /></div><span className="hc-ready" /></div>
+              <div className="hc-ticks"><span>6:30</span><span>7:00</span><span className="ok">ready 7:30</span></div>
+            </div>
+          </div>
+        </li>
+        <li className={cls(3)}>
+          <span className="hc-who">3 · Geyser</span>
+          <p className="hc-msg hc-dev"><span className="hc-dot" aria-hidden="true" />Heating now. The plan is saved on the geyser, so it keeps going even if the internet drops.</p>
+        </li>
+      </ol>
+      <div className="hc-foot">
+        <span className="hc-dots" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} className={`${step >= n ? 'done' : ''}${step === n ? ' cur' : ''}`} />)}</span>
+        <button type="button" className="hc-replay" onClick={play}>Replay</button>
+      </div>
+    </div>
+  )
 }
 
 export function HowSection() {
   return (
-    <Sec id="how" eyebrow="How it works" title="Three steps. No booking." tag="Nobody books a slot, nobody is penalised. Residents keep their routine.">
-      <ol className="how3">
-        {STEPS.map(([t, d, k], i) => (
-          <li key={t}><StepIcon k={k} /><span className="n">0{i + 1}</span><h3>{t}</h3><p>{d}</p></li>
-        ))}
-      </ol>
+    <Sec id="how" eyebrow="How it works" title="Three steps. No booking." tag="Nobody books a slot, nobody is penalised.">
+      <HowChat />
     </Sec>
   )
 }
