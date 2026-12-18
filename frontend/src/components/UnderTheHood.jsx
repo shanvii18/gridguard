@@ -24,7 +24,7 @@ export default function UnderTheHood({ data, lastReplanAt, offline }) {
     { k: 'db', name: 'DynamoDB', ok: live, stat: live ? 'stored' : 'idle', tip: 'Readings, plans and alerts are stored and read back for this page.' },
     { k: 'clock', name: 'EventBridge', ok: replanAge != null && replanAge < 400, stat: replanAge != null ? `re-plan ${replanAge}s` : 'every 5 min',
       tip: 'Wakes the scheduler Lambda every 5 minutes, and at once when the load jumps.' },
-    { k: 'iot', name: 'Geysers', ok: live && planned > 0, stat: planned ? `${planned} plans` : 'no plans', tip: 'Each geyser receives its plan over IoT Core and caches it.' },
+    { k: 'geyser', name: 'Geysers', ok: live && planned > 0, stat: planned ? `${planned} plans` : 'no plans', tip: 'Each geyser receives its plan over IoT Core and caches it.' },
     { k: 'key', name: 'API + Cognito', ok: !!data, stat: data ? 'signed in' : 'connecting', tip: `This page, signed in as building admin.${data ? ` Updated ${fmtTime(data.generated_at)} IST.` : ''}` },
   ]
   const n = nodes.filter((x) => x.ok).length

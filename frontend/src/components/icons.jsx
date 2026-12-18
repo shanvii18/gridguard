@@ -30,6 +30,7 @@ export function AwsIcon({ k }) {
     iot: <><circle cx="12" cy="12" r="2.5" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14" /></>,
     lambda: <path d="M6 20l6-11M9 4h2.5L18 20" />,
     db: <><ellipse cx="12" cy="6" rx="7" ry="2.5" /><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" /></>,
+    geyser: <path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-2.5 1.2-4.3 3-6 .3 2 1.2 3 2.5 3.5C11 8.5 11 6 12 3z" />,
     clock: <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></>,
     api: <path d="M4 8h12l-3-3M20 16H8l3 3" />,
     key: <><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M17 6l3 3" /></>,
