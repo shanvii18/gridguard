@@ -280,7 +280,7 @@ export default function AdminView({ onResidentView }) {
           <div className="hero-side">
             <div data-tour="load">
               <PowerRing big stale={stale}
-                title={stale && seenIso ? `Power at the last reading · ${fmtTime(seenIso)} IST` : 'Power right now'}
+                title={total == null ? (seenIso ? `No recent building reading · last one at ${fmtTime(seenIso)} IST` : 'No building reading yet') : stale && seenIso ? `Power at the last reading · ${fmtTime(seenIso)} IST` : 'Power right now'}
                 budget={limits.planning_budget_kw} ceiling={limits.ceiling_kw}
                 parts={latest ? [
                   { label: 'Base load', kw: latest.base_kw ?? 0, color: SERIES_COLORS.base, keep: true },

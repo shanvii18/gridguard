@@ -20,6 +20,7 @@ function arc(from, to, r = R) {
  */
 export default function PowerRing({ title, parts, budget, ceiling, max = 80, centerLabel, caption, stale, big = false, children, tag }) {
   const total = parts.reduce((s, p) => s + (p.kw || 0), 0)
+  const noData = parts.length === 0   // no reading to show: a dash, never a made-up 0.0 kW
   const shown = useTicker(Math.round(total * 10) / 10)
   const deg = (kw) => START + SWEEP * Math.min(Math.max(kw, 0), max) / max
   let acc = 0
@@ -47,7 +48,7 @@ export default function PowerRing({ title, parts, budget, ceiling, max = 80, cen
       </div>
       <div className="pring-body">
         <svg viewBox="-18 -14 340 262" className="pring-svg" role="img"
-          aria-label={`${total.toFixed(1)} kW in use; budget ${budget} kW, ceiling ${ceiling} kW`}>
+          aria-label={noData ? `No recent building reading; budget ${budget} kW, ceiling ${ceiling} kW` : `${total.toFixed(1)} kW in use; budget ${budget} kW, ceiling ${ceiling} kW`}>
           <defs>
             <radialGradient id="pr-glow" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="rgba(255,150,50,.20)" />
@@ -57,13 +58,13 @@ export default function PowerRing({ title, parts, budget, ceiling, max = 80, cen
           <circle cx={C} cy={C} r={R - 8} fill="url(#pr-glow)" className="pr-breathe" />
           <path d={arc(START, START + SWEEP)} className="pr-track" />
           <path d={arc(deg(budget), deg(max))} className="pr-zone" />
-          {total < budget && <path d={arc(deg(total), deg(budget))} className="pr-free" />}
+          {!noData && total < budget && <path d={arc(deg(total), deg(budget))} className="pr-free" />}
           {segs.map((s, i) => <path key={s.label} d={arc(s.a, s.b)} className="pr-seg" stroke={s.color}
             style={{ animationDelay: `${i * 120}ms`, filter: s.glow ? `drop-shadow(0 0 6px ${s.color})` : undefined }} />)}
           {total > 0 && <path d={arc(START, deg(total), R - 13)} className="pr-flow" />}
           {tick(budget, 'pr-tick budget', `${budget} budget`)}
           {tick(ceiling, 'pr-tick ceil', `${ceiling} ceiling`)}
-          <text x={C} y={C + 8} textAnchor="middle" className="pr-big">{shown == null ? '–' : shown.toFixed(1)}</text>
+          <text x={C} y={C + 8} textAnchor="middle" className="pr-big">{noData || shown == null ? '–' : shown.toFixed(1)}</text>
           <text x={C} y={C + 32} textAnchor="middle" className="pr-unit">{centerLabel || 'kW in use'}</text>
         </svg>
         <div className="pring-side">
@@ -72,7 +73,7 @@ export default function PowerRing({ title, parts, budget, ceiling, max = 80, cen
             {legend.map((p) => (
               <li key={p.label}><i style={{ background: p.color }} /> {p.label} <b className="mono">{(p.kw || 0).toFixed(1)} kW</b></li>
             ))}
-            <li className="sp"><i className="free" /> Spare under the {budget} kW budget <b className="mono">{Math.max(0, budget - total).toFixed(1)} kW</b></li>
+            {!noData && <li className="sp"><i className="free" /> Spare under the {budget} kW budget <b className="mono">{Math.max(0, budget - total).toFixed(1)} kW</b></li>}
           </ul>
         </div>
       </div>
