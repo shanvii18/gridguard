@@ -1166,3 +1166,35 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .hp-row.after .hp-track i { background: currentColor; animation-delay: .15s; }
 @keyframes hp-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .hp-track i, .ptab, .ptab-line { animation: none; transition: none; } }
+
+/* Impact: one dot per simulated morning */
+.waf-wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 40px; align-items: start; margin-top: 16px; }
+.waf-pair { display: grid; grid-template-columns: repeat(2, auto); gap: 16px; }
+.waf { padding: 20px; border-radius: 18px; background: var(--ink-1); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.waf.warm { background: #13110c; border-color: #4a3818; }
+.waf-h { font-size: 14px; color: var(--text-2); }
+.waf.warm .waf-h { color: #ffc46b; font-weight: 600; }
+.waf-grid { display: grid; grid-template-columns: repeat(10, 18px); gap: 6px; }
+.waf-grid span, .waf-key i { width: 18px; height: 18px; border-radius: 4px; background: #3a4656; display: block; }
+.waf-grid span.on, .waf-key i.on { background: #ff6b78; }
+.waf-n { display: flex; align-items: baseline; gap: 10px; }
+.waf-n b { font: 600 40px/1 var(--mono); color: #ff6b78; }
+.waf.warm .waf-n b { color: #ffc46b; }
+.waf-n span { font-size: 14px; color: var(--text-2); max-width: 15ch; }
+.waf-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.waf-side .impact { grid-template-columns: 1fr 1fr; margin: 0; }
+.waf-side .footnote { margin: 0; }
+.waf-key { display: flex; gap: 18px; font-size: 13px; color: var(--text-2); }
+.waf-key span { display: flex; align-items: center; gap: 6px; }
+.waf-key i { width: 11px; height: 11px; border-radius: 3px; }
+@media (max-width: 1100px) { .waf-wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 560px) {
+  .waf-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .waf { padding: 12px; gap: 12px; border-radius: 14px; }
+  .waf-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+  .waf-grid span { width: auto; height: auto; aspect-ratio: 1; border-radius: 2px; }
+  .waf-h { font-size: 13px; }
+  .waf-n { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .waf-n b { font-size: 32px; }
+  .waf-n span { font-size: 12px; max-width: none; }
+}

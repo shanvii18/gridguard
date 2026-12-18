@@ -167,21 +167,60 @@ function PeakStory() {
 }
 const VW = 600, VH = 240, PADL = 38, PADT = 14, PADB = 26
 
+/* 100 dots, one per simulated morning; `over` of them light up red. Spread evenly so no order is implied. */
+function Waffle({ over, total, label, warm }) {
+  const red = new Set(Array.from({ length: over }, (_, i) => Math.floor((i * total) / Math.max(over, 1))))
+  if (over > total - over) {
+    // Mostly red: place the few calm dots evenly instead, so they read as scattered.
+    red.clear()
+    // Step by 37 (coprime with 100) so the calm dots land in different rows and columns.
+    const calm = new Set(Array.from({ length: total - over }, (_, i) => (7 + i * 37) % total))
+    for (let i = 0; i < total; i++) if (!calm.has(i)) red.add(i)
+  }
+  return (
+    <div className={`waf ${warm ? 'warm' : ''}`}>
+      <div className="waf-h">{label}</div>
+      <div className="waf-grid" role="img" aria-label={`${over} of ${total} mornings went over the ${CEILING} kW supply ${label.toLowerCase()}`}>
+        {Array.from({ length: total }, (_, i) => <span key={i} className={red.has(i) ? 'on' : ''} />)}
+      </div>
+      <div className="waf-n"><b>{over}</b><span>of {total} mornings over the {CEILING} kW supply</span></div>
+    </div>
+  )
+}
+
 export function ImpactSection({ chart = true }) {
   const b = BENCH
+  const chips = (
+    <div className="impact">
+      <div><div className="k">Average peak · kW</div><div className="vv"><span className="was">{b.peakAvg.unmanaged}</span> → <b>{b.peakAvg.gridguard}</b></div><div className="r">{Math.round(b.peakCutVsUnmanagedPct)} % lower</div></div>
+      <div><div className="k">Worst morning · kW</div><div className="vv"><span className="was">{b.peakWorst.unmanaged}</span> → <b>{b.peakWorst.gridguard}</b></div><div className="r">under the {CEILING} kW supply</div></div>
+      <div><div className="k">Minutes over the {BUDGET} kW budget</div><div className="vv"><span className="was">{b.overBudgetMin.unmanaged}</span> → <b>{b.overBudgetMin.gridguard}</b></div><div className="r">per morning</div></div>
+      <div><div className="k">Energy · kWh</div><div className="vv"><span className="was">{b.kwh.unmanaged}</span> → <b>{b.kwh.gridguard}</b></div><div className="r">same water, same bill</div></div>
+    </div>
+  )
+  if (chart) {
+    return (
+      <Sec id="impact" eyebrow="Impact · modelled" title="A smaller morning peak. Same hot water."
+        tag={`${b.mornings} simulated mornings, same inputs. Before → after: without GridGuard → with GridGuard.`} wide>
+        <div className="impact-grid"><PeakStory />{chips}</div>
+        <p className="footnote">Simulated, not measured · {CEILING} kW supply, {BUDGET} kW planning budget.</p>
+      </Sec>
+    )
+  }
   return (
     <Sec id="impact" eyebrow="Impact · modelled" title="A smaller morning peak. Same hot water."
-      tag={`${b.mornings} simulated mornings, same inputs. Before → after: without GridGuard → with GridGuard. Individual timers shown for reference.`} wide>
-      <div className={`impact-grid ${chart ? '' : 'solo'}`}>
-        {chart && <PeakStory />}
-        <div className="impact">
-          <div><div className="k">Average morning peak</div><div className="vv"><span className="was">{b.peakAvg.unmanaged}</span> → <b>{b.peakAvg.gridguard}</b> kW</div><div className="r">individual timers {b.peakAvg.timer} kW</div></div>
-          <div><div className="k">Worst morning</div><div className="vv"><span className="was">{b.peakWorst.unmanaged}</span> → <b>{b.peakWorst.gridguard}</b> kW</div><div className="r">individual timers {b.peakWorst.timer} kW</div></div>
-          <div><div className="k">Minutes over the {BUDGET} kW budget</div><div className="vv"><span className="was">{b.overBudgetMin.unmanaged}</span> → <b>{b.overBudgetMin.gridguard}</b> per morning</div><div className="r">individual timers {b.overBudgetMin.timer}</div></div>
-          <div><div className="k">Energy per morning</div><div className="vv"><b>{b.kwh.gridguard}</b> kWh</div><div className="r">about the same as without GridGuard ({b.kwh.unmanaged}): same water, only the timing moves</div></div>
+      tag={`We ran the same ${b.mornings} mornings twice. Each dot is one morning.`} wide>
+      <div className="waf-wrap">
+        <div className="waf-pair">
+          <Waffle over={b.overSupply.unmanaged} total={b.mornings} label="Without GridGuard" />
+          <Waffle over={b.overSupply.gridguard} total={b.mornings} label="With GridGuard" warm />
+        </div>
+        <div className="waf-side">
+          {chips}
+          <div className="waf-key"><span><i className="on" />over the supply</span><span><i />within it</span></div>
+          <p className="footnote">Simulated, not measured · {CEILING} kW supply, {BUDGET} kW planning budget.</p>
         </div>
       </div>
-      <p className="footnote">Simulated, not measured. Supply ceiling {CEILING} kW (100 kVA × 0.9 × 0.8), planning budget {BUDGET} kW; base load, pump and ready-by times are model assumptions.</p>
     </Sec>
   )
 }
