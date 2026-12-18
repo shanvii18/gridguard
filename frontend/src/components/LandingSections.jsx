@@ -285,32 +285,27 @@ export function BuiltOnAws({ compact = false }) {
 
 /* ---------- For buildings: pilot-ready (future scope, said honestly) ---------- */
 const ONBOARD = [
-  ['Building meter', 'reads the total load of the building, so GridGuard knows the real headroom.'],
-  ['Smart plug or relay on each geyser', 'switches the geyser on and off (a meter only measures; something has to switch).'],
-  ['Residents sign up', 'each resident signs up from their phone and lands straight in their own flat.'],
-  ['Set the limits', 'the admin enters the supply ceiling and the planning budget.'],
-  ['Go live', 'with fail-safe: every geyser keeps a cached plan if the link drops.'],
+  ['Building meter', 'Reads the total load, so GridGuard knows the real headroom.'],
+  ['Smart plug on each geyser', 'Switches the geyser on and off. A meter only measures.'],
+  ['Residents sign up', 'From their phone, straight into their own flat.'],
+  ['Set the limits', 'The manager enters the supply and the planning budget.'],
+  ['Go live', 'Every geyser keeps its saved plan if the link drops.'],
 ]
-// The pilot button shows only once a real address is configured (VITE_PILOT_EMAIL), never the placeholder.
+// The pilot button shows only once a real address is configured, never a placeholder.
 const HAS_PILOT_EMAIL = Boolean(PILOT_EMAIL) && !PILOT_EMAIL.endsWith('.example')
-const ROADMAP = ['Smart-meter ingestion', 'Real plug and relay integrations', 'Multi-building dashboard', 'Tariff-aware scheduling', 'Mobile app']
 
 export function BuildingsSection() {
   const subject = encodeURIComponent('GridGuard pilot')
   return (
-    <Sec id="buildings" eyebrow="For buildings" title="Built for real buildings. Pilot-ready."
-      tag="Today's demo runs on a simulated 50-flat building with virtual geysers. This is what a real pilot needs.">
-      <details className="onboard-fold">
-        <summary>What a real pilot needs · 5 steps</summary>
-        <ol className="onboard">
-          {ONBOARD.map(([t, d], i) => <li key={t}><span className="n">{i + 1}</span><div><h3>{t}</h3><p>{d}</p></div></li>)}
-        </ol>
-      </details>
-      <div className="roadmap">
-        <div className="eyebrow">Roadmap</div>
-        <ul>{ROADMAP.map((r) => <li key={r}>{r}<span className="planned">Planned</span></li>)}</ul>
+    <Sec id="buildings" eyebrow="For buildings" title="From demo to a real building."
+      tag="Today GridGuard runs a simulated 50-flat building. A real one needs five steps.">
+      <ol className="pilot">
+        {ONBOARD.map(([t, d], i) => <li key={t}><span className="n">{i + 1}</span><div><h3>{t}</h3><p>{d}</p></div></li>)}
+      </ol>
+      <div className="pilot-foot">
+        <p><b>Next on the roadmap:</b> smart meters, real plugs, a multi-building view, tariff-aware scheduling and a mobile app.</p>
+        {HAS_PILOT_EMAIL && <a className="btn primary lg" href={`mailto:${PILOT_EMAIL}?subject=${subject}`}>Talk to us about a pilot</a>}
       </div>
-      {HAS_PILOT_EMAIL && <a className="btn primary lg" href={`mailto:${PILOT_EMAIL}?subject=${subject}`}>Talk to us about a pilot</a>}
     </Sec>
   )
 }

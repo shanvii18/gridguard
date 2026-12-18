@@ -36,4 +36,5 @@ export function exitDemo() {
 export const MOCK = env.VITE_USE_MOCK === 'true' || PUBLIC_DEMO || !config.apiBaseUrl || !config.userPoolId || !config.clientId
 
 // Pilot enquiries (landing page "Talk to us about a pilot"). Placeholder until the team sets a real inbox.
-export const PILOT_EMAIL = import.meta.env.VITE_PILOT_EMAIL || 'pilot@gridguard.example'
+// Public contact for buildings that want a pilot (given by Manas, Dec 18; shown on the landing page).
+export const PILOT_EMAIL = import.meta.env.VITE_PILOT_EMAIL || 'manasmishra2518@gmail.com'

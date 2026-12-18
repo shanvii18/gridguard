@@ -1209,3 +1209,21 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   .safe-ic { width: 36px; height: 36px; border-radius: 10px; }
   .safe-ic svg { width: 18px; height: 18px; }
 }
+
+/* For buildings: five pilot steps in a row, roadmap as one line */
+.pilot { list-style: none; margin: 18px 0 0; padding: 20px 0 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+.pilot li { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pilot .n { width: 32px; height: 32px; border-radius: 999px; border: 1px solid #4a3818; background: #15120c; color: var(--heat); font: 500 14px var(--mono); display: flex; align-items: center; justify-content: center; flex: none; }
+.pilot h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+.pilot p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--text-2); }
+.pilot-foot { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 26px; flex-wrap: wrap; }
+.pilot-foot p { margin: 0; max-width: 720px; font-size: 14.5px; line-height: 1.5; color: var(--text-2); }
+.pilot-foot b { color: var(--text); font-weight: 600; }
+@media (max-width: 960px) {
+  .pilot { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; border-top: 0; }
+  .pilot li { flex-direction: row; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .pilot .n { width: 30px; height: 30px; }
+  .pilot h3 { font-size: 15px; margin-bottom: 2px; }
+  .pilot p { font-size: 14px; }
+  .pilot-foot { margin-top: 16px; gap: 14px; }
+}
