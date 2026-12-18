@@ -308,7 +308,7 @@ def plan_building(inp: SchedulerInput) -> dict[str, list[Segment]]:
     for fid, plans in inp.current_plans.items():
         dev = managed.get(fid)
         live = _live(plans, now)
-        if not dev or not live or safety:
+        if not dev or not live or safety or dev.away_at(now):   # vacation (D9) also stops running heating
             continue
         if any(parse_utc(p.start, "start") <= lock_until for p in live):
             idxs = [i for p in live for i in range(max(cap.idx(parse_utc(p.start, "start")), 0),

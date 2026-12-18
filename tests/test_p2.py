@@ -77,3 +77,13 @@ def test_quick_warm_needs_less_heating_than_full_hot():
     quick = plan_building(SchedulerInput(to_iso(NOW), "tick", [d], [req("F01", target=40)], None))
     full = plan_building(SchedulerInput(to_iso(NOW), "tick", [d], [req("F01", target=55)], None))
     assert quick["F01"][0].end < full["F01"][0].end
+
+
+def test_going_away_stops_heating_that_already_started():
+    # A plan running right now (inside the 15-min plan lock) is cancelled too when the flat goes away.
+    from gridguard_shared.contract import Plan
+    start, end = to_iso(NOW - timedelta(minutes=10)), to_iso(NOW + timedelta(minutes=20))
+    plans = {"F01": [Plan("F01", start, end, 1, end, "scheduled")]}
+    out = plan_building(SchedulerInput(to_iso(NOW), "new_request", [away("F01", DL + timedelta(hours=1))],
+                                       [req("F01")], None, current_plans=plans))
+    assert [s.status for s in out["F01"]] == ["cancelled"]
