@@ -470,7 +470,8 @@ export default function ResidentView({ name, flatId }) {
   const { data: metrics } = usePoll(() => api.metrics(false), 30000)
   const tariff = metrics?.limits?.tariff_inr_per_kwh
 
-  // The building reading may be old when the live feed is paused: say so, never show it as "right now".
+  // The building reading may be old when the live feed is paused: say so, never show it as "right now";
+  // older than 2 h, the card is hidden (a resident gains nothing from an empty gauge).
   const bAt = metrics?.building?.timestamp
   const bAge = bAt ? (Date.now() - Date.parse(bAt)) / 1000 : Infinity
   const bOld = bAge > 120, bGone = bAge > 7200
@@ -505,10 +506,10 @@ export default function ResidentView({ name, flatId }) {
           <div className="grid-2">
             <div className="stack">
               <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} flatId={flatId} />
-              {metrics?.building && (
-                <PowerRing title={bGone ? `No recent building reading · last one at ${fmtTime(bAt)} IST` : bOld ? `Your building · last reading ${fmtTime(bAt)} IST` : 'Your building right now'} budget={metrics.limits.planning_budget_kw} ceiling={metrics.limits.ceiling_kw}
+              {metrics?.building && !bGone && (
+                <PowerRing title={bOld ? `Your building · last reading ${fmtTime(bAt)} IST` : 'Your building right now'} budget={metrics.limits.planning_budget_kw} ceiling={metrics.limits.ceiling_kw}
                   centerLabel="kW of shared use"
-                  parts={bGone ? [] : [
+                  parts={[
                     { label: 'Lifts, lights, common areas', kw: metrics.building.base_kw ?? 0, color: SERIES_COLORS.base, keep: true },
                     { label: 'Water pump', kw: metrics.building.pump_kw ?? 0, color: SERIES_COLORS.pump, keep: true },
                     { label: 'Other building loads', kw: metrics.building.other_kw ?? 0, color: '#b39ddb' },
