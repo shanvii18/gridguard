@@ -5,8 +5,8 @@ import { fmtTime } from '../time'
  * The building IS the gauge (playbook #05 digital twin + #03 load balancing):
  * 10 floors × 5 flats. Each window is a flat's geyser, coloured by what it is doing:
  * one warm ramp from black to orange, solid colours only: bright orange = heating now, cream = hot water ready,
- * dark amber + orange underline = heats in the next slot, brown + clock = delayed (building full, ETA),
- * red-orange + bolt = manual override, red + ring = suspected fault, black = idle.
+ * dark amber + orange underline = heats in the next slot, brown = delayed (building full, ETA),
+ * red-orange (fast pulse) = manual override, red + ring = suspected fault, black = idle.
  * Behind the facade a warm haze rises to the building's current load (0 kW at the ground, 80 kW at the roof),
  * and the 68 kW planning budget is the glowing ceiling line across the facade.
  */
@@ -177,7 +177,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           )
         })}
         {/* window details (no pointer events): heat fill rising with the cycle, blue "next slot" line,
-            ready tick, override bolt */}
+             */}
         <g pointerEvents="none">
           {flats.map((t, i) => {
             const c = cls(t)
@@ -188,15 +188,6 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
                 <line className="tw-next" x1={x + 3} x2={x + WIN_W - 3} y1={y + WIN_H - 4} y2={y + WIN_H - 4} stroke="#ffad4d" strokeWidth="2.5" strokeLinecap="round"
                   style={{ animationDelay: `${(i * 0.23) % 1.2}s` }} />
               </g>
-            )
-            if (c === 'ready') return (
-              <path key={`d${t.flat_id}`} d={`M${x + WIN_W / 2 - 6} ${y + WIN_H / 2} l4 4 l8 -8`} fill="none" stroke="#8a4a10" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            )
-            if (c === 'override') return (
-              <path key={`d${t.flat_id}`} className="tw-bolt" d={`M${x + WIN_W / 2 + 2} ${y + 4} l-7 10 h5 l-2 8 l7 -10 h-5 z`} fill="#fff" opacity=".95" />
-            )
-            if (c === 'delayed') return (
-              <text key={`d${t.flat_id}`} x={x + WIN_W / 2} y={y + WIN_H / 2 + 4} textAnchor="middle" fontSize="11" fill="#e08a3a" fontFamily="var(--mono)">⏱</text>
             )
             return null
           })}

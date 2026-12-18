@@ -578,7 +578,7 @@ table.data tr.highlight td:first-child { box-shadow: inset 2px 0 0 var(--heat); 
 .tw-fillbar { transition: y .8s ease, height .8s ease; }
 .tw-shimmer { animation: shimmer 1.6s ease-in-out infinite; }
 .tw-next { animation: breathe 2.4s ease-in-out infinite; }
-.tw-bolt { animation: urgent .9s ease-in-out infinite; }
+
 @keyframes urgent { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 @keyframes breathe-soft { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
 @keyframes halo-heat { 0%, 100% { opacity: .45; } 50% { opacity: .75; } }
