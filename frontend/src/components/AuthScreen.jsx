@@ -7,6 +7,7 @@ import { MOCK } from '../config'
 import { DoorIn, Key, Mail, Shield } from './icons'
 import PasswordField from './PasswordField'
 import HeroLanding from './HeroLanding'
+import LandingSections from './LandingSections'
 
 const FLATS = Array.from({ length: 50 }, (_, i) => `F${String(i + 1).padStart(2, '0')}`)
 
@@ -263,6 +264,7 @@ export default function AuthScreen({ onSignedIn }) {
           </form>
         )}
       </section>
+      <LandingSections />
     </div>
   )
 }

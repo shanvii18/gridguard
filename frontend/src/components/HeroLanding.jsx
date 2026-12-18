@@ -5,8 +5,21 @@ import Tower from './Tower'
   Landing hero for the sign-in screen.
   The story in one loop: an unmanaged morning spikes through the 72 kW supply ceiling; the same morning with
   GridGuard settles under the 68 kW budget. The curves are an illustration shaped like a modelled morning
-  (labelled as such); the stat figures are the 100-morning benchmark averages (simulator/benchmark.py).
+  (labelled as such). Every figure on the landing page comes from BENCH: the 100-morning benchmark results
+  (results/summary.json, same rows the admin comparison shows). No other numbers are shown.
 */
+
+// 100 modelled mornings × 50 flats, identical inputs for every mode (benchmark averages; modelled, not measured).
+export const BENCH = {
+  mornings: 100,
+  overSupply: { unmanaged: 95, timer: 95, gridguard: 0 },               // mornings above the 72 kW supply
+  peakAvg: { unmanaged: 80.3, timer: 82.2, gridguard: 67.4 },           // kW
+  peakWorst: { unmanaged: 96.3, timer: 100.4, gridguard: 70.6 },        // kW
+  overBudgetMin: { unmanaged: 34.5, timer: 31.4, gridguard: 0.2 },      // minutes above 68 kW per morning
+  onTime: { unmanaged: 76.7, timer: 99.1, gridguard: 99.1 },            // %
+  kwh: { unmanaged: 58.7, timer: 58.7, gridguard: 58.5 },               // per morning
+  peakCutVsTimerPct: 18.0,
+}
 
 const BUDGET = 68
 const CEILING = 72
@@ -34,8 +47,17 @@ const peakI = unmanaged.indexOf(Math.max(...unmanaged))
 const peakKw = Math.round(unmanaged[peakI])
 
 function PeakStory() {
+  const fig = useRef(null)
+  const [k, setK] = useState(1)   // viewBox units per screen px, so text renders at a real 12 px+
+  useEffect(() => {
+    const el = fig.current
+    if (!el || !('ResizeObserver' in window)) return undefined
+    const ro = new ResizeObserver(([e]) => setK(VW / Math.max(1, e.contentRect.width)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   return (
-    <figure className="peak-story" aria-label={`Illustration of a modelled morning: without coordination the building peaks near ${peakKw} kW, above the ${CEILING} kW supply ceiling; with GridGuard it stays under the ${BUDGET} kW budget.`}>
+    <figure className="peak-story" ref={fig} style={{ '--ps-k': k }} aria-label={`Illustration of a modelled morning: without coordination the building peaks near ${peakKw} kW, above the ${CEILING} kW supply ceiling; with GridGuard it stays under the ${BUDGET} kW budget.`}>
       <svg viewBox={`0 0 ${VW} ${VH}`} role="img" aria-hidden="true">
         <defs>
           <linearGradient id="ps-gg" x1="0" y1="0" x2="0" y2="1">
@@ -52,12 +74,13 @@ function PeakStory() {
         {[0, 25, 50, 75, 100].map((kw) => (
           <g key={kw}>
             <line x1={PADL} x2={VW - PADR} y1={y(kw)} y2={y(kw)} stroke="#1c2530" />
-            <text x={PADL - 8} y={y(kw) + 3} textAnchor="end" className="ps-tick">{kw}</text>
+            <text x={PADL - 8} y={y(kw) + 3} textAnchor="end" className="ps-tick">{kw === 100 ? 'kW' : kw}</text>
           </g>
         ))}
-        {['05:30', '06:30', '07:30', '08:30'].map((t, k) => (
-          <text key={t} x={x(k * 12)} y={VH - 6} textAnchor="middle" className="ps-tick">{t}</text>
+        {['05:30', '06:30', '07:30', '08:30'].map((t, i) => (
+          <text key={t} x={x(i * 12)} y={VH - 6} textAnchor="middle" className="ps-tick">{t}</text>
         ))}
+        <text x={VW - PADR} y={VH - 6} textAnchor="start" className="ps-tick" dx="6">IST</text>
 
         {/* limits */}
         <line x1={PADL} x2={VW - PADR} y1={y(CEILING)} y2={y(CEILING)} stroke="#ff4d5e" strokeDasharray="3 5" strokeWidth="1.3" />
@@ -90,37 +113,12 @@ function PeakStory() {
   )
 }
 
-function useCountUp(target, ms = 1600, decimals = 0) {
-  const [v, setV] = useState(0)
-  const ref = useRef(null)
-  useEffect(() => {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (reduce) { setV(target); return undefined }
-    let raf, start
-    const el = ref.current
-    const run = () => {
-      const tick = (t) => {
-        start ??= t
-        const p = Math.min(1, (t - start) / ms)
-        setV(target * (1 - (1 - p) ** 3))
-        if (p < 1) raf = requestAnimationFrame(tick)
-      }
-      raf = requestAnimationFrame(tick)
-    }
-    if (!el || !('IntersectionObserver' in window)) { run(); return () => cancelAnimationFrame(raf) }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { run(); io.disconnect() } })
-    io.observe(el)
-    return () => { io.disconnect(); cancelAnimationFrame(raf) }
-  }, [target, ms])
-  return [ref, v.toFixed(decimals)]
-}
-
-function Stat({ value, decimals = 0, prefix = '', suffix, label, tone }) {
-  const [ref, v] = useCountUp(value, 1700, decimals)
+function Stat({ value, suffix, label, sub, tone, big = false }) {
   return (
-    <div className={`hstat ${tone || ''}`} ref={ref}>
-      <div className="v">{prefix}{v}<small>{suffix}</small></div>
+    <div className={`hstat ${tone || ''} ${big ? 'big' : ''}`}>
+      <div className="v">{value}<small>{suffix}</small></div>
       <div className="l">{label}</div>
+      {sub && <div className="s">{sub}</div>}
     </div>
   )
 }
@@ -155,15 +153,24 @@ export default function HeroLanding() {
     <section className="hero-landing">
       <div className="aurora" aria-hidden="true"><span className="a1" /><span className="a2" /><span className="a3" /></div>
 
-      <div className="hl-eyebrow"><span className="live-dot" aria-hidden="true" /> Smart hot water for apartment buildings</div>
+      <div className="hl-eyebrow"><span className="live-dot" aria-hidden="true" /> For apartment societies and building managers</div>
       <h1 className="hl-title">
         Hot water <span className="shine">on time.</span><br />
         Power <span className="cool">within budget.</span>
       </h1>
       <p className="hl-sub">
-        Fifty geysers switching on at 7 a.m. can overload a building's supply. Residents tell GridGuard <b>when</b> they need hot
-        water; GridGuard decides <b>when each geyser heats</b>, so everyone is ready and the building stays under budget.
+        Fifty geysers switching on around 7 a.m. can push a building past its power supply. Residents tell GridGuard <b>when</b> they
+        need hot water; GridGuard decides <b>when each geyser heats</b>, so water is hot on time and the building stays under its
+        power budget. No slot booking, no penalties.
       </p>
+
+      <div className="hl-proof">
+        <Stat big value={`0 / ${BENCH.mornings}`} label={`mornings above the ${CEILING} kW supply with GridGuard`}
+          sub={`${BENCH.overSupply.unmanaged} / ${BENCH.mornings} with no coordination · ${BENCH.overSupply.timer} / ${BENCH.mornings} with individual timers`} tone="cold" />
+        <Stat value={`−${Math.round(BENCH.peakCutVsTimerPct)}`} suffix="%" label="average morning peak vs individual timers"
+          sub={`${BENCH.peakAvg.timer} → ${BENCH.peakAvg.gridguard} kW`} tone="heat" />
+        <Stat value={BENCH.onTime.gridguard} suffix="%" label="hot water on time" sub="same comfort as individual timers" />
+      </div>
 
       <div className="hl-stage">
         <PeakStory />
@@ -175,13 +182,7 @@ export default function HeroLanding() {
       </div>
 
       <a className="btn primary hl-cta" href="#auth-card">Get started ↓</a>
-
-      <div className="hl-stats">
-        <Stat value={16} prefix="−" suffix="%" label="lower morning peak" tone="heat" />
-        <Stat value={0} suffix=" / 100" label="mornings over the 72 kW supply (95 unmanaged)" tone="cold" />
-        <Stat value={99.1} decimals={1} suffix="%" label="hot water ready on time" tone="good" />
-      </div>
-      <p className="hl-foot">Benchmark: 100 simulated mornings × 50 flats, identical inputs. Modelled, not measured.</p>
+      <p className="hl-foot">Benchmark: {BENCH.mornings} simulated mornings × 50 flats, identical inputs for every mode. Modelled, not measured.</p>
     </section>
   )
 }
