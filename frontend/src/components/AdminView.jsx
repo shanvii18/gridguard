@@ -9,6 +9,7 @@ import ResidentsPanel from './ResidentsPanel'
 import Tower, { TowerLegend, LABEL, cls as twinClass, twinCounts } from './Tower'
 import { Bolt, Flame } from './icons'
 import { Skeleton, StateBox } from './States'
+import PowerRing from './PowerRing'
 
 const PAUSE_SECONDS = 300   // no reading for 5 min → "Live feed paused" banner
 
@@ -305,6 +306,16 @@ export default function AdminView() {
       <div className="grid-2">
         <div className="stack">
           <Alerts alerts={alerts} />
+          {latest && (
+            <PowerRing title={stale ? `Power at the last reading · ${fmtTime(new Date(seenMs).toISOString())} IST` : 'Power right now'} stale={stale}
+              budget={limits.planning_budget_kw} ceiling={limits.ceiling_kw}
+              parts={[
+                { label: 'Base load (lifts, lights, common areas)', kw: latest.base_kw ?? 0, tone: 'dim' },
+                { label: 'Water pump', kw: latest.pump_kw ?? 0, tone: 'mid' },
+                { label: 'Geysers', kw: latest.geysers_kw ?? 0, tone: 'hot' },
+              ]}
+              caption={`Marks: ${limits.planning_budget_kw} kW = GridGuard's planning budget · ${limits.ceiling_kw} kW = the supply's safe ceiling.`} />
+          )}
         </div>
         <div className="stack">
           <Report />

@@ -32,17 +32,31 @@ export function normFlat(v) {
 
 function FlatSearch({ flat, setFlat }) {
   const [text, setText] = useState(flat)
+  const [open, setOpen] = useState(false)
   useEffect(() => setText(flat), [flat])
-  function commit(v) { const f = normFlat(v); if (f) setFlat(f); else setText(flat) }
+  const q = text.trim().toUpperCase().replace(/^F?0*/, '')
+  const matches = (f) => !open || q === '' || text.toUpperCase() === flat || f.slice(1).replace(/^0/, '').startsWith(q) || f.startsWith(text.trim().toUpperCase())
+  function pick(f) { setFlat(f); setText(f); setOpen(false) }
+  function commit(v) { const f = normFlat(v); if (f) pick(f); else { setText(flat); setOpen(false) } }
   return (
-    <>
-      <input className="flat-search" list="flat-list" value={text} aria-label="Flat to view (type a number, e.g. 7)"
-        placeholder="F07" inputMode="text" autoComplete="off"
-        onChange={(e) => { setText(e.target.value); if (/^F\d\d$/i.test(e.target.value.trim())) commit(e.target.value) }}
-        onBlur={(e) => commit(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget.value) }} />
-      <datalist id="flat-list">{FLATS.map((f) => <option key={f} value={f} />)}</datalist>
-    </>
+    <div className="fpick" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) commit(text) }}>
+      <input className="flat-search" value={text} aria-label="Flat to view (type a number, e.g. 7)" aria-expanded={open}
+        aria-controls="fpick-pop" role="combobox" placeholder="F07" autoComplete="off"
+        onFocus={(e) => { setOpen(true); e.target.select() }}
+        onClick={() => setOpen(true)}
+        onChange={(e) => { setText(e.target.value); setOpen(true) }}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit(e.currentTarget.value); if (e.key === 'Escape') { setText(flat); setOpen(false) } }} />
+      {open && (
+        <div className="fpick-pop" id="fpick-pop" role="listbox" aria-label="Flats">
+          <p className="hint">Pick a flat, or type its number</p>
+          {FLATS.map((f) => (
+            <button key={f} type="button" role="option" aria-selected={f === flat} tabIndex={-1}
+              className={`${f === flat ? 'cur' : ''} ${matches(f) ? '' : 'miss'}`}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => pick(f)}>{f}</button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

@@ -7,6 +7,7 @@ import StatePill from './StatePill'
 import { Bolt, Flame } from './icons'
 import { LIVE_SECONDS } from './ActionFeed'
 import { Skeleton, StateBox } from './States'
+import PowerRing from './PowerRing'
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const DAY_LABEL = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
@@ -477,7 +478,19 @@ export default function ResidentView({ name, flatId }) {
           <Hero data={data} />
           {/* The time picker comes straight after the hero: it is what the page asks for. */}
           <div className="grid-2">
-            <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} flatId={flatId} />
+            <div className="stack">
+              <RequestForm onCreated={refresh} disabled={data.device.mode === 'opt_out'} flatId={flatId} />
+              {metrics?.building && (
+                <PowerRing title="Your building right now" budget={metrics.limits.planning_budget_kw} ceiling={metrics.limits.ceiling_kw}
+                  centerLabel="kW shared use (not geysers)"
+                  parts={[
+                    { label: 'Lifts, lights, common areas', kw: metrics.building.base_kw ?? 0, tone: 'dim' },
+                    { label: 'Water pump', kw: metrics.building.pump_kw ?? 0, tone: 'mid' },
+                    { label: 'Other', kw: metrics.building.other_kw ?? 0, tone: 'mid' },
+                  ]}
+                  caption="The spare part is what all the geysers share. GridGuard fits every heat-up inside it, so the building never trips." />
+              )}
+            </div>
             <div className="stack">
               <Controls data={data} onChanged={refresh} flatId={flatId} />
               <section className="panel">

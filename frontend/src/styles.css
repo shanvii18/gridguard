@@ -759,3 +759,60 @@ details.advanced .chev { color: var(--text-2); transition: transform .2s; }
   .topbar .right .view-switch { order: 5; flex-basis: 100%; justify-content: flex-start; }
   .topbar .right .view-switch .flat-search { margin-left: auto; }
 }
+
+/* ---- Power ring (live, real figures) ---- */
+.pring { display: grid; gap: 12px; overflow: hidden; position: relative;
+  background: radial-gradient(420px 260px at 30% 40%, rgba(255,140,40,.10), transparent 70%), var(--ink-1); }
+.pring-body { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 20px; align-items: center; }
+@media (max-width: 560px) { .pring-body { grid-template-columns: 1fr; justify-items: center; } }
+.pring-svg { width: 100%; max-width: 260px; overflow: visible; }
+.pr-track { fill: none; stroke: #161d27; stroke-width: 16; stroke-linecap: round; }
+.pr-zone { fill: none; stroke: rgba(255,90,60,.18); stroke-width: 16; }
+.pr-seg { fill: none; stroke-width: 16; stroke-linecap: butt; stroke-dasharray: 600; stroke-dashoffset: 600; animation: pr-draw 1.2s cubic-bezier(.2,.7,.2,1) forwards; }
+.pr-seg.dim { stroke: #5a3a1a; }
+.pr-seg.mid { stroke: #b8661c; }
+.pr-seg.hot { stroke: #ffad3b; filter: drop-shadow(0 0 6px rgba(255,160,60,.7)); }
+.pring.over .pr-seg.hot { stroke: #ff6a4a; }
+.pr-flow { fill: none; stroke: #ffcf8a; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 2 10; animation: pr-flow 1.1s linear infinite; opacity: .8; }
+.pring.stale .pr-flow, .pring.stale .pr-breathe { animation: none; opacity: .3; }
+.pr-breathe { animation: pr-breathe 3.2s ease-in-out infinite; transform-origin: 120px 120px; }
+.pr-tick line { stroke-width: 2; }
+.pr-tick text { font: 600 11px var(--mono); }
+.pr-tick.budget line { stroke: #ffe1b0; } .pr-tick.budget text { fill: #ffe1b0; }
+.pr-tick.ceil line { stroke: #ff6a4a; } .pr-tick.ceil text { fill: #ff8a6a; }
+.pr-big { font: 600 44px var(--mono); fill: var(--text); letter-spacing: -1px; }
+.pr-unit { font: 500 12px var(--mono); fill: var(--text-2); }
+.pring-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; color: var(--text-2); width: 100%; }
+.pring-legend li { display: flex; align-items: center; gap: 8px; }
+.pring-legend b { margin-left: auto; color: var(--text); }
+.pring-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.pring-legend i.dim { background: #5a3a1a; } .pring-legend i.mid { background: #b8661c; }
+.pring-legend i.hot { background: #ffad3b; box-shadow: 0 0 8px rgba(255,160,60,.7); }
+.pring-legend i.free { background: #161d27; border: 1px solid var(--line-2); }
+.pring-legend li.sp { border-top: 1px solid var(--line); padding-top: 10px; }
+@keyframes pr-draw { to { stroke-dashoffset: 0; } }
+@keyframes pr-flow { to { stroke-dashoffset: -12; } }
+@keyframes pr-breathe { 50% { transform: scale(1.06); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .pr-seg { animation: none; stroke-dashoffset: 0; } .pr-flow, .pr-breathe { animation: none; } }
+
+/* control room: the building stays in view while you use the demo tools */
+@media (min-width: 961px) {
+  .hero { align-items: start; overflow: visible; }
+  .hero > div:first-child { position: sticky; top: 96px; }
+}
+
+/* flat picker: full list of 50 flats as a small grid */
+.fpick { position: relative; }
+.fpick-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 200; width: 280px; padding: 10px;
+  background: var(--ink-1); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.6);
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-height: 340px; overflow-y: auto; }
+.fpick-pop .hint { grid-column: 1 / -1; font-size: 11.5px; color: var(--text-3); margin: 0 0 2px; }
+.fpick-pop button { padding: 7px 0; border-radius: 8px; border: 1px solid var(--line); background: var(--ink-2);
+  color: var(--text-2); font: 500 12px var(--mono); cursor: pointer; }
+.fpick-pop button:hover, .fpick-pop button.act { border-color: var(--heat); color: var(--text); }
+.fpick-pop button.cur { background: rgba(255,173,59,.16); color: var(--heat); border-color: var(--heat); }
+.fpick-pop button.miss { opacity: .25; }
+.fpick-pop .empty { grid-column: 1 / -1; color: var(--text-3); font-size: 12px; margin: 4px 0; }
+@media (max-width: 560px) { .fpick-pop { right: 0; width: min(280px, calc(100vw - 24px)); } }
+.pr-free { fill: none; stroke: rgba(255,173,59,.14); stroke-width: 16; }
+.pring-legend i.free { background: rgba(255,173,59,.22); border-color: rgba(255,173,59,.4); }
