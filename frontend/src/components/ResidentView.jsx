@@ -62,13 +62,14 @@ function progress(data) {
   return 0
 }
 
-function Tank({ frac, inlet, target, heating, estimated }) {
+// lastAt: the last heat-up ended hours ago. We do not model the tank cooling, so we say when it was heated instead of claiming it is still hot.
+function Tank({ frac, inlet, target, heating, estimated, lastAt }) {
   const temp = inlet + frac * (target - inlet)
   const h = 200, top = 26
   const level = top + h * (1 - frac)
   return (
     <div className="tank-wrap">
-      <svg width="150" height="260" viewBox="0 0 150 260" role="img" aria-label={`Tank about ${Math.round(frac * 100)} percent heated, roughly ${Math.round(temp)} °C`}>
+      <svg width="150" height="260" viewBox="0 0 150 260" role="img" aria-label={lastAt ? `Tank last heated at ${fmtTime(lastAt)} IST` : `Tank about ${Math.round(frac * 100)} percent heated, roughly ${Math.round(temp)} °C`}>
         <defs>
           <linearGradient id="tk-hot" x1="0" y1="1" x2="0" y2="0">
             <stop offset="0" stopColor="#ff7a1a" /><stop offset=".7" stopColor="#ffad3b" /><stop offset="1" stopColor="#ffe2a0" />
@@ -77,18 +78,18 @@ function Tank({ frac, inlet, target, heating, estimated }) {
           <clipPath id="tk-clip"><rect x="35" y={top} width="80" height={h} rx="34" /></clipPath>
           <filter id="tk-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10" /></filter>
         </defs>
-        {frac > 0 && <rect x="35" y={level} width="80" height={top + h - level} rx="30" fill="#ff8a1f" opacity=".45" filter="url(#tk-glow)" />}
+        {frac > 0 && !lastAt && <rect x="35" y={level} width="80" height={top + h - level} rx="30" fill="#ff8a1f" opacity=".45" filter="url(#tk-glow)" />}
         <g clipPath="url(#tk-clip)">
           <rect x="35" y={top} width="80" height={h} fill="url(#tk-cold)" />
-          <rect x="35" y={level} width="80" height={top + h - level} fill="url(#tk-hot)" style={{ transition: 'all 1s ease' }} />
+          <rect x="35" y={level} width="80" height={top + h - level} fill="url(#tk-hot)" opacity={lastAt ? 0.35 : 1} style={{ transition: 'all 1s ease' }} />
           {heating && <rect x="35" y={level - 3} width="80" height="6" fill="#fff" opacity=".35"><animate attributeName="opacity" values=".1;.5;.1" dur="1.6s" repeatCount="indefinite" /></rect>}
         </g>
         <rect x="35" y={top} width="80" height={h} rx="34" fill="none" stroke="#2a3646" strokeWidth="2" />
         <rect x="67" y="8" width="16" height="18" rx="3" fill="#1a2330" stroke="#2a3646" />
         {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="117" x2="125" y1={top + h * f} y2={top + h * f} stroke="#2a3646" />)}
-        <text x="75" y={top + h + 26} textAnchor="middle" fontSize="20" fill="#e9eef4" fontFamily="var(--mono)" fontWeight="500">{Math.round(temp)}°C</text>
+        <text x="75" y={top + h + 26} textAnchor="middle" fontSize="20" fill="#e9eef4" fontFamily="var(--mono)" fontWeight="500">{lastAt ? fmtTime(lastAt) : `${Math.round(temp)}°C`}</text>
       </svg>
-      <div className="tank-cap">{Math.round(frac * 100)}% heated · target {target} °C{estimated ? ' · estimate' : ''}</div>
+      <div className="tank-cap">{lastAt ? `Last heated at ${fmtTime(lastAt)} IST · target ${target} °C` : `${Math.round(frac * 100)}% heated · target ${target} °C${estimated ? ' · estimate' : ''}`}</div>
     </div>
   )
 }
@@ -120,6 +121,15 @@ function Timeline({ segs, ready }) {
   )
 }
 
+// Scroll to the time picker and put the cursor in it (the hero's "Set a time" button).
+function goToForm() {
+  const el = document.querySelector('[data-tour="request-form"]')
+  if (!el) return
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+  el.querySelector('input')?.focus({ preventScroll: true })
+}
+
 function Hero({ data }) {
   const plan = data.plan
   const planned = (plan?.segments || []).filter((s) => s.status !== 'cancelled')
@@ -134,6 +144,8 @@ function Hero({ data }) {
   const optedOut = data.device.mode === 'opt_out'
   const awayUntil = data.device.away_until && new Date(data.device.away_until) > new Date() ? data.device.away_until : null
   const ready = plan?.infeasible ? plan.eta : next?.next_ready || next?.ready_by || plan?.ready_at
+  const lastEnd = over ? planned[planned.length - 1].end : null
+  const lastAt = !heating && lastEnd && Date.now() - new Date(lastEnd).getTime() > 3 * 3600000 ? lastEnd : null
 
   return (
     <section className="r-hero" data-tour="hero">
@@ -156,6 +168,7 @@ function Hero({ data }) {
           <>
             <div className="ready">{next ? <>Planning your <em style={{ color: 'var(--heat)' }}>hot water…</em></> : <>No heat-up <em style={{ color: 'var(--heat)' }}>planned yet.</em></>}</div>
             <p className="lede">{next ? 'GridGuard is fitting your request into the building budget. Your heating window appears here in a moment.' : `${over ? `Your last heat-up finished at ${fmtTime(planned[planned.length - 1].end)} IST. ` : ''}Set a ready-by time below. GridGuard decides when to switch your geyser on.`}</p>
+            {!next && <button className="btn primary" style={{ marginTop: 18 }} onClick={goToForm}>Set a time</button>}
           </>
         ) : (
           <>
@@ -178,7 +191,7 @@ function Hero({ data }) {
           </>
         )}
       </div>
-      <Tank frac={optedOut ? 0 : frac} inlet={est.inlet_c} target={est.target_c} heating={heating} estimated={!st} />
+      <Tank frac={optedOut ? 0 : frac} inlet={est.inlet_c} target={est.target_c} heating={heating} estimated={!st} lastAt={lastAt} />
     </section>
   )
 }
