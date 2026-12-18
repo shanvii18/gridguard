@@ -98,8 +98,11 @@ function Timeline({ segs, ready }) {
   const first = Math.min(...segs.map((s) => new Date(s.start).getTime()))
   const s1 = Math.max(new Date(ready).getTime(), ...segs.map((s) => new Date(s.end).getTime()))
   // Zoom to the heating window; include "now" only when it is within 90 min of it.
-  const s0 = now < first && first - now <= 90 * 60000 ? now : Math.min(first, Math.max(now, first - 90 * 60000))
-  const from = s0 - 10 * 60000, to = s1 + 15 * 60000, span = to - from
+  // Otherwise start just before the heating window, so the bar fills the width.
+  const s0 = now < first && first - now <= 90 * 60000 ? now : Math.min(first, Math.max(now, first - 20 * 60000))
+  // Round the ends to the quarter hour so the axis reads 05:30 … 07:45, not 04:25 … 07:45.
+  const Q = 15 * 60000
+  const from = Math.floor((s0 - 10 * 60000) / Q) * Q, to = Math.ceil((s1 + 15 * 60000) / Q) * Q, span = to - from
   const nowVisible = now >= from && now <= to
   const pos = (t) => `${Math.max(0, Math.min(100, ((t - from) / span) * 100))}%`
   return (

@@ -889,7 +889,7 @@ details.advanced .chev { color: var(--text-2); transition: transform .2s; }
 .devices { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 40px); align-items: end; }
 @media (max-width: 760px) { .devices { grid-template-columns: 1fr; justify-items: center; } }
 .devices figure { margin: 0; display: grid; gap: 10px; justify-items: center; }
-.devices figcaption { font: 500 12.5px var(--mono); color: var(--text-3); }
+.devices figcaption { font-size: 12px; letter-spacing: 0; color: var(--text-3); }
 .laptop .lid { width: 100%; padding: 10px 10px 14px; border-radius: 16px 16px 6px 6px; background: linear-gradient(#1b222c, #10151c); border: 1px solid #2a3646;
   box-shadow: 0 40px 80px rgba(0,0,0,.55), 0 0 60px rgba(255,140,40,.08); }
 .laptop .lid img { display: block; width: 100%; border-radius: 6px; }
@@ -904,7 +904,7 @@ details.advanced .chev { color: var(--text-2); transition: transform .2s; }
 /* How it works: resident -> GridGuard -> geyser exchange */
 .hc { max-width: 560px; }
 .hc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-.hc-step { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; opacity: .12; transform: translateY(6px); transition: opacity .45s ease, transform .45s ease; }
+.hc-step { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; opacity: .15; transform: translateY(4px); transition: opacity .6s cubic-bezier(.2,.7,.2,1), transform .6s cubic-bezier(.2,.7,.2,1); }
 .hc-step.on { opacity: 1; transform: none; }
 .hc-right { align-items: flex-end; }
 .hc-who { font: 500 12px var(--mono); color: var(--text-3); }
@@ -929,8 +929,8 @@ details.advanced .chev { color: var(--text-2); transition: transform .2s; }
 .hc-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--line-2); transition: width .3s, background .3s; }
 .hc-dots i.done { background: var(--heat); }
 .hc-dots i.cur { width: 18px; }
-.hc-replay { min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
-.hc-replay:hover { border-color: #3a4a5e; }
+.hc-replay { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+.hc-replay:hover { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .hc-step, .hc-slot i, .hc-dots i { transition: none; } }
 
 /* live demo */

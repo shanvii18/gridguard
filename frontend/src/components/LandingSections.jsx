@@ -34,7 +34,7 @@ export function ProductSection() {
         </figure>
         <figure className="phone">
           <div className="notch" aria-hidden="true" />
-          <img src="/shots/resident.jpg" alt="GridGuard resident page: hot water ready by 07:30, with the heating window" loading="lazy" />
+          <img src="/shots/resident.jpg" alt="GridGuard resident page: hot water ready by 07:30, geyser on 06:05 to 06:35, plan saved on the geyser" loading="lazy" />
           <figcaption>Resident · one flat</figcaption>
         </figure>
       </div>
@@ -94,7 +94,7 @@ function HowChat() {
       </ol>
       <div className="hc-foot">
         <span className="hc-dots" aria-hidden="true">{[1, 2, 3].map((n) => <i key={n} className={`${step >= n ? 'done' : ''}${step === n ? ' cur' : ''}`} />)}</span>
-        <button type="button" className="hc-replay" onClick={play}>Replay</button>
+        <button type="button" className="hc-replay" onClick={play}>Play again</button>
       </div>
     </div>
   )
