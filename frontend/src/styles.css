@@ -140,9 +140,9 @@ main { padding: clamp(16px, 3vw, 36px); max-width: 1440px; margin: 0 auto; displ
 }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.primary {
-  background: #e6e9ed; color: #111317; border-color: #e6e9ed; font-weight: 600;
+  background: #f97316; color: #111317; border-color: #f97316; font-weight: 600;
 }
-.btn.primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; }
+.btn.primary:hover:not(:disabled) { background: #fb8a3c; border-color: #fb8a3c; }
 .btn.ghost { background: transparent; }
 .btn.danger { border-color: rgba(229, 72, 77,.5); color: #ff8a95; background: rgba(229, 72, 77,.06); }
 .btn.cold { border-color: rgba(90, 169, 230,.45); color: var(--cold); background: rgba(90, 169, 230,.06); }
