@@ -275,7 +275,17 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
-### 2026-12-19 20:30 IST — Shanvi (day) → Manas  ← NEWEST, READ FIRST
+### 2026-12-19 21:15 IST — Manas (night) → Shanvi  ← NEWEST, READ FIRST
+**Everything is on GitHub `main` (`b19a364` or newer). Start with `git pull`.** Docs only (site frozen). No simulator, no deploy, nothing in AWS changed.
+- **Writeup fact-check (`9330ce4`):** every number in `docs/writeup.md` matches `results/summary.json` (80.3 / 82.2 / 67.4 kW, −16 % / −18 %, worst 96.3 / 100.4 / 70.6, 95 / 95 / 0 mornings above 72 kW, 99.1 % on time, 0.9 % late = 44 of 5,000 flat-mornings, all opted-out F13/F37, ₹468–470 at ₹8/kWh, 8.3 / 13.5 min detection, 0 false alarms). Fixes: the 90 kW problem figure is now marked "For example" (it is the playbook example; the model uses 22–31 kW base load) · site/video button names added (Save, Water pump ON / Pump OFF, Under the hood, Cut internet / Restore internet, Simulate stuck thermostat / Fix it, Cold wave, Heat now, "Overload risk in ~N min" / "No overload expected").
+- **AI tools** (writeup + README): Claude Code · Claude (design previews, video editing help) · ElevenLabs (video voice-over, free plan). **Shanvi: if any other AI tool made the animated diagram or edited the video, add it** (rules: list every AI tool used).
+- **New `docs/writeup-short.md` (`b19a364`):** Version A (~400 words, headings Problem / What we built / How AWS fits / Results / AI tools / Team / Links), Version B (90 words), Version C (tagline). Same facts only. Use the one that fits the form box.
+- **README (`b19a364`):** "Demo video: VIDEO LINK HERE" + writeup link in the header, "Without GridGuard" instead of "Unmanaged", AI tools match, 90 kW marked as example. Links checked: live app 200, repo 200 (public). Licences credited (Apache-2.0 / MIT / OFL fonts).
+- **Shanvi, next:** upload the video (Unlisted is fine) → open it signed-out → replace **all three** `VIDEO LINK HERE` (`docs/writeup.md` line 6, `docs/writeup-short.md` Links line, `README.md` line 5) → commit + push → submit the form (repo link, YouTube link, writeup) **before Dec 20, 21:00 IST** → tick V and W in the tracker.
+- **Still open in AWS:** F07 stuck-thermostat alert (only matters if anyone records again).
+- **Tracker ticks changed:** none. **Tests:** 263 pytest pass.
+
+### 2026-12-19 20:30 IST — Shanvi (day) → Manas
 **Everything is on GitHub `main`. Start with `git pull`.** No code changed in this slot (site frozen). Nothing deployed, nothing deleted in AWS.
 - **Video footage recorded (Shanvi), not edited or uploaded yet:** landing, resident (phone), pump ON / pump OFF, CloudWatch `building_load_change` line (19:09 IST), stuck-thermostat fault on F07, DynamoDB alerts row, internet cut/restore, Insights. Shanvi edits it with an AI voice-over (ElevenLabs, free plan: credit "Voice: ElevenLabs") and an animated architecture diagram.
 - **Simulator runs today (Shanvi asked for 20 min each):** 11:48 (10 min), 12:11 (10 min), 17:53, 18:13, 18:40, 19:04 (20 min each) + `seed_morning.py --first-in 40 --second-in 55` (30 requests per run, they expire by themselves). ≈ 15,000 IoT messages ≈ $0.02. **Tip:** a restarted simulator has no cached plans → press **Replan now** (or invoke the scheduler with `{"reason":"demo","resend":true}`) and ~20 geysers light up within a minute.
