@@ -6,6 +6,8 @@
 **Live app:** https://gridguard.amplify.app · **Video:** VIDEO LINK HERE · **Code:** https://github.com/shanvii18/gridguard
 
 ## The problem
+STORY HERE (Manas/Shanvi: 1–2 true sentences in your own words: where the idea came from, e.g. a morning at home or in the hostel. Delete this note.)
+
 In an Indian apartment building, most storage geysers switch on in the same 30 minutes before office and
 college. For example, a 50-flat building with a 30 kW base load and 30 geysers of 2 kW each reaches about **90 kW**, but
 its 100 kVA supply safely gives about **72 kW**. The risk is tripped breakers, a stressed transformer and an
