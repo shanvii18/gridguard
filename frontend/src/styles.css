@@ -353,7 +353,7 @@ table.data tr.highlight td:first-child { box-shadow: inset 2px 0 0 var(--heat); 
 .hl-sub b { color: var(--text); font-weight: 600; }
 .hl-cta { display: none; margin-top: 20px; text-decoration: none; }
 
-.hl-stage { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(170px, .75fr); gap: 18px; align-items: end; margin-top: 28px; }
+.hl-stage { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(170px, .75fr); gap: 18px; align-items: center; margin-top: 28px; }
 .peak-story {
   margin: 0; padding: 16px 16px 12px; border-radius: 18px; border: 1px solid var(--line-2);
   background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,0) 40%), rgba(17, 19, 23,.9);
