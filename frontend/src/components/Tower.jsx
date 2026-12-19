@@ -114,26 +114,26 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           <linearGradient id="tw-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#18212c" /><stop offset=".5" stopColor="#111821" /><stop offset="1" stopColor="#0d131a" /></linearGradient>
           <linearGradient id="tw-alert" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff8a95" /><stop offset="1" stopColor="#d61f33" /></linearGradient>
           <linearGradient id="tw-haze" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={over ? '#ff4d5e' : '#ff9a2e'} stopOpacity=".38" /><stop offset=".25" stopColor={over ? '#ff4d5e' : '#ff8a1f'} stopOpacity=".14" /><stop offset="1" stopColor="#ff8a1f" stopOpacity=".03" />
+            <stop offset="0" stopColor={over ? '#e5484d' : '#ff9a2e'} stopOpacity=".38" /><stop offset=".25" stopColor={over ? '#e5484d' : '#ff8a1f'} stopOpacity=".14" /><stop offset="1" stopColor="#ff8a1f" stopOpacity=".03" />
           </linearGradient>
           <linearGradient id="tw-body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#0f151d" /><stop offset=".5" stopColor="#121a24" /><stop offset="1" stopColor="#0c1118" /></linearGradient>
           <filter id="tw-glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7" /></filter>
           <filter id="tw-line" x="-10%" y="-400%" width="120%" height="900%"><feGaussianBlur stdDeviation="3" /></filter>
-          <linearGradient id="tw-sweep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9fe0ff" stopOpacity="0" /><stop offset=".85" stopColor="#9fe0ff" stopOpacity=".35" /><stop offset="1" stopColor="#e8f8ff" stopOpacity=".9" /></linearGradient>
+          <linearGradient id="tw-sweep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8fc3ea" stopOpacity="0" /><stop offset=".85" stopColor="#8fc3ea" stopOpacity=".35" /><stop offset="1" stopColor="#eef0f3" stopOpacity=".9" /></linearGradient>
           <clipPath id="tw-facade"><rect x={X0} y={TOP} width={X1 - X0} height={GROUND - TOP} /></clipPath>
         </defs>
 
         {/* roof furniture */}
-        <line x1={X0 + 40} y1={TOP - 52} x2={X0 + 40} y2={TOP} stroke="#2a3646" strokeWidth="2" />
-        <circle cx={X0 + 40} cy={TOP - 54} r="3" fill="#ff4d5e"><animate attributeName="opacity" values="1;.2;1" dur="2.4s" repeatCount="indefinite" /></circle>
-        <rect x={X1 - 86} y={TOP - 34} width="50" height="26" rx="4" fill="#121a24" stroke="#2a3646" />
-        <line x1={X1 - 80} y1={TOP - 8} x2={X1 - 80} y2={TOP} stroke="#2a3646" strokeWidth="2" />
-        <line x1={X1 - 42} y1={TOP - 8} x2={X1 - 42} y2={TOP} stroke="#2a3646" strokeWidth="2" />
-        <text x={X1 - 61} y={TOP - 17} textAnchor="middle" fontSize="8" fill="#8592a3" fontFamily="var(--mono)">H₂O</text>
+        <line x1={X0 + 40} y1={TOP - 52} x2={X0 + 40} y2={TOP} stroke="#33383f" strokeWidth="2" />
+        <circle cx={X0 + 40} cy={TOP - 54} r="3" fill="#e5484d"><animate attributeName="opacity" values="1;.2;1" dur="2.4s" repeatCount="indefinite" /></circle>
+        <rect x={X1 - 86} y={TOP - 34} width="50" height="26" rx="4" fill="#121a24" stroke="#33383f" />
+        <line x1={X1 - 80} y1={TOP - 8} x2={X1 - 80} y2={TOP} stroke="#33383f" strokeWidth="2" />
+        <line x1={X1 - 42} y1={TOP - 8} x2={X1 - 42} y2={TOP} stroke="#33383f" strokeWidth="2" />
+        <text x={X1 - 61} y={TOP - 17} textAnchor="middle" fontSize="8" fill="#8b939e" fontFamily="var(--mono)">H₂O</text>
 
         {/* body */}
-        <rect x={X0 - 6} y={TOP - 8} width={X1 - X0 + 12} height="10" rx="2" fill="#1a2330" />
-        <rect x={X0} y={TOP} width={X1 - X0} height={GROUND - TOP} fill="url(#tw-body)" stroke="#1e2834" />
+        <rect x={X0 - 6} y={TOP - 8} width={X1 - X0 + 12} height="10" rx="2" fill="#1f2329" />
+        <rect x={X0} y={TOP} width={X1 - X0} height={GROUND - TOP} fill="url(#tw-body)" stroke="#262a31" />
 
         {/* load haze rising behind the windows */}
         {yLoad != null && (
@@ -141,7 +141,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
             <rect x={X0} y={yLoad} width={X1 - X0} height={GROUND - yLoad} fill="url(#tw-haze)">
               <animate attributeName="opacity" values=".85;1;.85" dur="4s" repeatCount="indefinite" />
             </rect>
-            <line x1={X0} x2={X1} y1={yLoad} y2={yLoad} stroke={over ? '#ff4d5e' : '#ffad3b'} strokeOpacity=".7" strokeWidth="1" />
+            <line x1={X0} x2={X1} y1={yLoad} y2={yLoad} stroke={over ? '#e5484d' : '#e8a33d'} strokeOpacity=".7" strokeWidth="1" />
           </g>
         )}
 
@@ -151,7 +151,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           return (
             <g key={f}>
               <line x1={X0} x2={X1} y1={y} y2={y} stroke="#18202a" />
-              {!compact && <text x={X0 - 12} y={y - FLOOR_H / 2 + 4} textAnchor="end" fontSize="10" fill="#8592a3" fontFamily="var(--mono)">{String(f + 1).padStart(2, '0')}</text>}
+              {!compact && <text x={X0 - 12} y={y - FLOOR_H / 2 + 4} textAnchor="end" fontSize="10" fill="#8b939e" fontFamily="var(--mono)">{String(f + 1).padStart(2, '0')}</text>}
             </g>
           )
         })}
@@ -213,13 +213,13 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
 
         {/* budget ceiling (glowing) + hard ceiling */}
         <g pointerEvents="none">
-          <line x1={X0 - 4} x2={X1 + 18} y1={yCeil} y2={yCeil} stroke="#ff4d5e" strokeWidth="1.2" strokeDasharray="2 4" />
-          <line x1={X0 - 4} x2={X1 + 18} y1={yBudget} y2={yBudget} stroke="#9fe0ff" strokeWidth="4" filter="url(#tw-line)" opacity=".9">
+          <line x1={X0 - 4} x2={X1 + 18} y1={yCeil} y2={yCeil} stroke="#e5484d" strokeWidth="1.2" strokeDasharray="2 4" />
+          <line x1={X0 - 4} x2={X1 + 18} y1={yBudget} y2={yBudget} stroke="#8fc3ea" strokeWidth="4" filter="url(#tw-line)" opacity=".9">
             <animate attributeName="opacity" values=".55;1;.55" dur="3s" repeatCount="indefinite" />
           </line>
-          <line x1={X0 - 4} x2={X1 + 18} y1={yBudget} y2={yBudget} stroke="#e8f8ff" strokeWidth="1.4" />
+          <line x1={X0 - 4} x2={X1 + 18} y1={yBudget} y2={yBudget} stroke="#eef0f3" strokeWidth="1.4" />
           <text x={X1 + 24} y={yCeil + 3} fontSize="10" fill="#ff8a95" fontFamily="var(--mono)">{ceilingKw} kW ceiling</text>
-          <text x={X1 + 24} y={yBudget + 4} fontSize="11" fill="#d8f3ff" fontFamily="var(--mono)" fontWeight="500">{budgetKw} kW budget</text>
+          <text x={X1 + 24} y={yBudget + 4} fontSize="11" fill="#dfe3e8" fontFamily="var(--mono)" fontWeight="500">{budgetKw} kW budget</text>
           {/* the number itself lives in the power gauge (one place for "right now"); the haze shows the level */}
         </g>
 
@@ -229,7 +229,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
           const { x, y } = cellXY(i)
           return (
             <g key={`ring${t.flat_id}`} pointerEvents="none">
-              <rect className="tw-ring" x={x - 6} y={y - 6} width={WIN_W + 12} height={WIN_H + 12} rx="8" fill="none" stroke="#ff4d5e" strokeWidth="2" />
+              <rect className="tw-ring" x={x - 6} y={y - 6} width={WIN_W + 12} height={WIN_H + 12} rx="8" fill="none" stroke="#e5484d" strokeWidth="2" />
               <text x={x + WIN_W / 2} y={y - 9} textAnchor="middle" fontSize="9" fill="#ff8a95" fontFamily="var(--mono)">⚠ {t.flat_id}</text>
             </g>
           )
@@ -255,28 +255,28 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
         {/* pump house (right of the building, at ground level) */}
         {!ambient && pumpKw != null && (
           <g className={`tw-pump ${pumpKw > 0 ? 'on' : ''}`} pointerEvents="none">
-            <rect x={X1 + 22} y={GROUND - 42} width="78" height="42" rx="4" fill="#0f151d" stroke={pumpKw > 0 ? '#2ec4b6' : '#2a3646'} />
+            <rect x={X1 + 22} y={GROUND - 42} width="78" height="42" rx="4" fill="#0f151d" stroke={pumpKw > 0 ? '#2ec4b6' : '#33383f'} />
             <g transform={`translate(${X1 + 42} ${GROUND - 21})`}>
-              <circle r="12" fill="none" stroke={pumpKw > 0 ? '#2ec4b6' : '#3a4656'} strokeWidth="1.5" />
-              <g className="tw-fan"><path d="M0 -9 L3 0 L0 9 L-3 0 Z M-9 0 L0 -3 L9 0 L0 3 Z" fill={pumpKw > 0 ? '#2ec4b6' : '#3a4656'} /></g>
+              <circle r="12" fill="none" stroke={pumpKw > 0 ? '#2ec4b6' : '#454b54'} strokeWidth="1.5" />
+              <g className="tw-fan"><path d="M0 -9 L3 0 L0 9 L-3 0 Z M-9 0 L0 -3 L9 0 L0 3 Z" fill={pumpKw > 0 ? '#2ec4b6' : '#454b54'} /></g>
             </g>
-            <text x={X1 + 60} y={GROUND - 24} fontSize="9" fill={pumpKw > 0 ? '#7fe3d8' : '#8592a3'} fontFamily="var(--mono)">PUMP</text>
-            <text x={X1 + 60} y={GROUND - 11} fontSize="10" fill={pumpKw > 0 ? '#c8fff8' : '#8592a3'} fontFamily="var(--mono)" fontWeight="600">{pumpKw > 0 ? `${pumpKw} kW` : 'OFF'}</text>
+            <text x={X1 + 60} y={GROUND - 24} fontSize="9" fill={pumpKw > 0 ? '#7fe3d8' : '#8b939e'} fontFamily="var(--mono)">PUMP</text>
+            <text x={X1 + 60} y={GROUND - 11} fontSize="10" fill={pumpKw > 0 ? '#c8fff8' : '#8b939e'} fontFamily="var(--mono)" fontWeight="600">{pumpKw > 0 ? `${pumpKw} kW` : 'OFF'}</text>
           </g>
         )}
 
         {/* ground */}
-        <line x1="24" x2={X1 + 60} y1={GROUND + 1} y2={GROUND + 1} stroke="#2a3646" />
-        <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="12" fill="#9eabbb" fontFamily="var(--sans)">
+        <line x1="24" x2={X1 + 60} y1={GROUND + 1} y2={GROUND + 1} stroke="#33383f" />
+        <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="12" fill="#a3abb5" fontFamily="var(--sans)">
           {ambient ? 'GridGuard · 50 flats' : <>
-            <tspan fill="#ffad3b" fontWeight="600">{counts.heating || 0} heating</tspan> · <tspan fill="#6fc3ff" fontWeight="600">{counts.ready || 0} ready</tspan> · 50 flats
+            <tspan fill="#e8a33d" fontWeight="600">{counts.heating || 0} heating</tspan> · <tspan fill="#5aa9e6" fontWeight="600">{counts.ready || 0} ready</tspan> · 50 flats
           </>}
         </text>
       </svg>
       {tip && (
         <div className="tower-tip" style={{ left: tip.x, top: tip.y }}>
           <div><b>{tip.f.flat_id}</b> · floor {cellXY(flats.indexOf(tip.f)).floor}{tip.f.alert && <span style={{ color: '#ff8a95' }}> · ⚠ suspected fault</span>}</div>
-          <div className="muted"><i className="tip-dot" style={{ background: TONE[cls(tip.f)] || '#3a4656' }} />{LABEL[cls(tip.f)] || tip.f.state} · <b>{tip.f.kw}</b> kW</div>
+          <div className="muted"><i className="tip-dot" style={{ background: TONE[cls(tip.f)] || '#454b54' }} />{LABEL[cls(tip.f)] || tip.f.state} · <b>{tip.f.kw}</b> kW</div>
           {tip.f.plan?.next && <div className="tiny" style={{ color: '#ffad4d' }}>next heat-up {fmtTime(tip.f.plan.next)} IST</div>}
           {tip.f.plan?.eta && <div className="tiny" style={{ color: '#e0a060' }}>earliest ready {fmtTime(tip.f.plan.eta)} IST</div>}
           <div className="dim tiny">{tip.f.tank_l} L · {tip.f.rated_kw} kW{tip.f.last_seen ? ` · seen ${fmtTime(tip.f.last_seen)} IST` : ''}</div>

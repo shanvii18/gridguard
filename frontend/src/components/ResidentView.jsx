@@ -72,7 +72,7 @@ function Tank({ frac, inlet, target, heating, estimated, lastAt }) {
       <svg width="150" height="260" viewBox="0 0 150 260" role="img" aria-label={lastAt ? `Tank last heated at ${fmtTime(lastAt)} IST` : `Tank about ${Math.round(frac * 100)} percent heated, roughly ${Math.round(temp)} °C`}>
         <defs>
           <linearGradient id="tk-hot" x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0" stopColor="#ff7a1a" /><stop offset=".7" stopColor="#ffad3b" /><stop offset="1" stopColor="#ffe2a0" />
+            <stop offset="0" stopColor="#ff7a1a" /><stop offset=".7" stopColor="#e8a33d" /><stop offset="1" stopColor="#ffe2a0" />
           </linearGradient>
           <linearGradient id="tk-cold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1b3148" /><stop offset="1" stopColor="#10202f" /></linearGradient>
           <clipPath id="tk-clip"><rect x="35" y={top} width="80" height={h} rx="34" /></clipPath>
@@ -84,10 +84,10 @@ function Tank({ frac, inlet, target, heating, estimated, lastAt }) {
           <rect x="35" y={level} width="80" height={top + h - level} fill="url(#tk-hot)" opacity={lastAt ? 0.35 : 1} style={{ transition: 'all 1s ease' }} />
           {heating && <rect x="35" y={level - 3} width="80" height="6" fill="#fff" opacity=".35"><animate attributeName="opacity" values=".1;.5;.1" dur="1.6s" repeatCount="indefinite" /></rect>}
         </g>
-        <rect x="35" y={top} width="80" height={h} rx="34" fill="none" stroke="#2a3646" strokeWidth="2" />
-        <rect x="67" y="8" width="16" height="18" rx="3" fill="#1a2330" stroke="#2a3646" />
-        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="117" x2="125" y1={top + h * f} y2={top + h * f} stroke="#2a3646" />)}
-        <text x="75" y={top + h + 26} textAnchor="middle" fontSize="20" fill="#e9eef4" fontFamily="var(--mono)" fontWeight="500">{lastAt ? fmtTime(lastAt) : `${Math.round(temp)}°C`}</text>
+        <rect x="35" y={top} width="80" height={h} rx="34" fill="none" stroke="#33383f" strokeWidth="2" />
+        <rect x="67" y="8" width="16" height="18" rx="3" fill="#1f2329" stroke="#33383f" />
+        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="117" x2="125" y1={top + h * f} y2={top + h * f} stroke="#33383f" />)}
+        <text x="75" y={top + h + 26} textAnchor="middle" fontSize="20" fill="#e6e9ed" fontFamily="var(--mono)" fontWeight="500">{lastAt ? fmtTime(lastAt) : `${Math.round(temp)}°C`}</text>
       </svg>
       <div className="tank-cap">{lastAt ? `Last heated at ${fmtTime(lastAt)} IST · target ${target} °C` : `${Math.round(frac * 100)}% heated · target ${target} °C${estimated ? ' · estimate' : ''}`}</div>
     </div>

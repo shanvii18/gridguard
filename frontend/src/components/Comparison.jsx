@@ -52,16 +52,16 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
           <ResponsiveContainer>
             <BarChart data={rows} margin={{ top: 22, right: 92, bottom: 0, left: 0 }} barCategoryGap="28%">
               <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey={narrow ? 'short' : 'label'} stroke="#6c7a8c" tick={{ fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
-              <YAxis stroke="#6c7a8c" tick={{ fontSize: 11 }} width={34} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} />
+              <XAxis dataKey={narrow ? 'short' : 'label'} stroke="#7d848e" tick={{ fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#262a31' }} />
+              <YAxis stroke="#7d848e" tick={{ fontSize: 11 }} width={34} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} />
               <Tooltip content={<Tip />} cursor={{ fill: 'rgba(255,255,255,.03)' }} />
               <Bar dataKey="peak_kw_avg" radius={[4, 4, 0, 0]} maxBarSize={72} isAnimationActive={false}>
                 {rows.map((r) => <Cell key={r.key} fill={r.key === 'gridguard' ? '#e07a1f' : '#46546a'} />)}
                 <LabelList dataKey="peak_kw_avg" position="insideTop" offset={10} formatter={(v) => (narrow ? `${v}` : `${v} kW`)} fill="#ffffff" fontSize={12} fontWeight={600} />
               </Bar>
-              <ReferenceLine y={budgetKw} stroke="#d8f3ff" strokeWidth={1.5}
-                label={{ value: `${budgetKw} kW budget`, position: 'right', fill: '#d8f3ff', fontSize: 11, dy: 8, fontFamily: 'var(--mono)' }} />
-              <ReferenceLine y={ceilingKw} stroke="#ff4d5e" strokeDasharray="2 4"
+              <ReferenceLine y={budgetKw} stroke="#dfe3e8" strokeWidth={1.5}
+                label={{ value: `${budgetKw} kW budget`, position: 'right', fill: '#dfe3e8', fontSize: 11, dy: 8, fontFamily: 'var(--mono)' }} />
+              <ReferenceLine y={ceilingKw} stroke="#e5484d" strokeDasharray="2 4"
                 label={{ value: `${ceilingKw} kW ceiling`, position: 'right', fill: '#ff8a95', fontSize: 11, dy: -8, fontFamily: 'var(--mono)' }} />
             </BarChart>
           </ResponsiveContainer>

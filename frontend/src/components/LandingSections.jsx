@@ -135,26 +135,26 @@ function PeakStory() {
       <svg viewBox={`0 0 ${VW} ${VH}`} aria-hidden="true">
         <defs>
           <linearGradient id="ps-gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffb347" stopOpacity=".55" /><stop offset="1" stopColor="#ff7a1a" stopOpacity="0" /></linearGradient>
-          <linearGradient id="ps-un" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff4d5e" stopOpacity=".28" /><stop offset="1" stopColor="#ff4d5e" stopOpacity="0" /></linearGradient>
+          <linearGradient id="ps-un" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e5484d" stopOpacity=".28" /><stop offset="1" stopColor="#e5484d" stopOpacity="0" /></linearGradient>
           <filter id="ps-glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4" /></filter>
         </defs>
         {[0, 25, 50, 75, 100].map((kw) => (
-          <g key={kw}><line x1={PADL} x2={VW - PADR} y1={y(kw)} y2={y(kw)} stroke="#1c2530" />
+          <g key={kw}><line x1={PADL} x2={VW - PADR} y1={y(kw)} y2={y(kw)} stroke="#202328" />
             <text x={PADL - 8} y={y(kw) + 4} textAnchor="end" className="ps-tick">{kw === 100 ? 'kW' : kw}</text></g>
         ))}
         {ticks.map(([t, i]) => <text key={t} x={x(i)} y={VH - 6} textAnchor="middle" className="ps-tick">{t}</text>)}
         <text x={VW - PADR} y={VH - 6} textAnchor="start" className="ps-tick" dx="6">IST</text>
-        <line x1={PADL} x2={VW - PADR} y1={y(CEILING)} y2={y(CEILING)} stroke="#ff4d5e" strokeDasharray="3 5" strokeWidth="1.3" />
+        <line x1={PADL} x2={VW - PADR} y1={y(CEILING)} y2={y(CEILING)} stroke="#e5484d" strokeDasharray="3 5" strokeWidth="1.3" />
         <text x={VW - PADR + 8} y={y(CEILING) - 2} className="ps-lab crit">{CEILING} kW supply</text>
-        <line x1={PADL} x2={VW - PADR} y1={y(BUDGET)} y2={y(BUDGET)} stroke="#e8f8ff" strokeWidth="1.3" />
+        <line x1={PADL} x2={VW - PADR} y1={y(BUDGET)} y2={y(BUDGET)} stroke="#eef0f3" strokeWidth="1.3" />
         <text x={VW - PADR + 8} y={y(BUDGET) + 14} className="ps-lab cold">{BUDGET} kW budget</text>
         <path d={area(un)} fill="url(#ps-un)" />
         <path className="ps-un" d={line(un)} pathLength="1" fill="none" stroke="#ff6b78" strokeWidth="2" strokeLinejoin="round" />
-        <circle cx={x(pi)} cy={y(un[pi].kw)} r="5" fill="#ff4d5e" />
-        <circle className="ps-ring" cx={x(pi)} cy={y(un[pi].kw)} r="5" fill="none" stroke="#ff4d5e" strokeWidth="2" />
+        <circle cx={x(pi)} cy={y(un[pi].kw)} r="5" fill="#e5484d" />
+        <circle className="ps-ring" cx={x(pi)} cy={y(un[pi].kw)} r="5" fill="none" stroke="#e5484d" strokeWidth="2" />
         <text x={x(pi) + 10} y={y(un[pi].kw) + 4} className="ps-lab crit strong">{un[pi].kw} kW · over the supply</text>
         <path d={area(gg)} fill="url(#ps-gg)" />
-        <path d={line(gg)} pathLength="1" fill="none" stroke="#ffad3b" strokeWidth="6" filter="url(#ps-glow)" className="ps-gg-glow" />
+        <path d={line(gg)} pathLength="1" fill="none" stroke="#e8a33d" strokeWidth="6" filter="url(#ps-glow)" className="ps-gg-glow" />
         <path className="ps-gg" d={line(gg)} pathLength="1" fill="none" stroke="#ffc46b" strokeWidth="2.4" strokeLinejoin="round" />
       </svg>
       <figcaption>

@@ -36,15 +36,15 @@ function PeakStory() {
             <stop offset="1" stopColor="#ff7a1a" stopOpacity="0" />
           </linearGradient>
           <linearGradient id="ps-un" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ff4d5e" stopOpacity=".28" />
-            <stop offset="1" stopColor="#ff4d5e" stopOpacity="0" />
+            <stop offset="0" stopColor="#e5484d" stopOpacity=".28" />
+            <stop offset="1" stopColor="#e5484d" stopOpacity="0" />
           </linearGradient>
           <filter id="ps-glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4" /></filter>
         </defs>
 
         {[0, 25, 50, 75, 100].map((kw) => (
           <g key={kw}>
-            <line x1={PADL} x2={VW - PADR} y1={y(kw)} y2={y(kw)} stroke="#1c2530" />
+            <line x1={PADL} x2={VW - PADR} y1={y(kw)} y2={y(kw)} stroke="#202328" />
             <text x={PADL - 8} y={y(kw) + 3} textAnchor="end" className="ps-tick">{kw}</text>
           </g>
         ))}
@@ -53,24 +53,24 @@ function PeakStory() {
         ))}
 
         {/* limits */}
-        <line x1={PADL} x2={VW - PADR} y1={y(CEILING)} y2={y(CEILING)} stroke="#ff4d5e" strokeDasharray="3 5" strokeWidth="1.3" />
+        <line x1={PADL} x2={VW - PADR} y1={y(CEILING)} y2={y(CEILING)} stroke="#e5484d" strokeDasharray="3 5" strokeWidth="1.3" />
         <text x={VW - PADR + 8} y={y(CEILING) - 2} className="ps-lab crit">{CEILING} kW supply</text>
-        <line className="ps-budget-glow" x1={PADL} x2={VW - PADR} y1={y(BUDGET)} y2={y(BUDGET)} stroke="#9fe0ff" strokeWidth="5" filter="url(#ps-glow)" />
-        <line x1={PADL} x2={VW - PADR} y1={y(BUDGET)} y2={y(BUDGET)} stroke="#e8f8ff" strokeWidth="1.3" />
+        <line className="ps-budget-glow" x1={PADL} x2={VW - PADR} y1={y(BUDGET)} y2={y(BUDGET)} stroke="#8fc3ea" strokeWidth="5" filter="url(#ps-glow)" />
+        <line x1={PADL} x2={VW - PADR} y1={y(BUDGET)} y2={y(BUDGET)} stroke="#eef0f3" strokeWidth="1.3" />
         <text x={VW - PADR + 8} y={y(BUDGET) + 12} className="ps-lab cold">{BUDGET} kW budget</text>
 
         {/* unmanaged */}
         <path className="ps-un-area" d={area(unmanaged)} fill="url(#ps-un)" />
         <path className="ps-un" d={line(unmanaged)} pathLength="1" fill="none" stroke="#ff6b78" strokeWidth="2" strokeLinejoin="round" />
         <g className="ps-trip">
-          <circle cx={x(peakI)} cy={y(unmanaged[peakI])} r="5" fill="#ff4d5e" />
-          <circle className="ps-ring" cx={x(peakI)} cy={y(unmanaged[peakI])} r="5" fill="none" stroke="#ff4d5e" strokeWidth="2" />
+          <circle cx={x(peakI)} cy={y(unmanaged[peakI])} r="5" fill="#e5484d" />
+          <circle className="ps-ring" cx={x(peakI)} cy={y(unmanaged[peakI])} r="5" fill="none" stroke="#e5484d" strokeWidth="2" />
           <text x={x(peakI) + 10} y={y(unmanaged[peakI]) + 4} className="ps-lab crit strong">⚡ {peakKw} kW · over the supply</text>
         </g>
 
         {/* GridGuard */}
         <path className="ps-gg-area" d={area(gridguard)} fill="url(#ps-gg)" />
-        <path className="ps-gg-glow" d={line(gridguard)} pathLength="1" fill="none" stroke="#ffad3b" strokeWidth="6" filter="url(#ps-glow)" />
+        <path className="ps-gg-glow" d={line(gridguard)} pathLength="1" fill="none" stroke="#e8a33d" strokeWidth="6" filter="url(#ps-glow)" />
         <path className="ps-gg" d={line(gridguard)} pathLength="1" fill="none" stroke="#ffc46b" strokeWidth="2.4" strokeLinejoin="round" />
         <text className="ps-gg-lab ps-lab heat strong" x={x(30)} y={y(gridguard[30]) - 10}>GridGuard · under budget</text>
       </svg>

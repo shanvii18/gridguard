@@ -17,9 +17,9 @@ export function Logo({ size = 30 }) {
       <defs>
         <radialGradient id="lg-glow" cx="50%" cy="60%" r="60%"><stop offset="0" stopColor="#ffcf73" /><stop offset=".6" stopColor="#ff8a1f" /><stop offset="1" stopColor="#ff5a1a" /></radialGradient>
       </defs>
-      <rect x="1" y="1" width="30" height="30" rx="8" fill="#0d1117" stroke="#2a3646" />
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="#111317" stroke="#33383f" />
       <path d="M16 6c3.6 4.4 6.4 7.6 6.4 11.4a6.4 6.4 0 0 1-12.8 0C9.6 13.6 12.4 10.4 16 6z" fill="url(#lg-glow)" />
-      <path d="M7 24.5h18" stroke="#d8f3ff" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M7 24.5h18" stroke="#dfe3e8" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   )
 }

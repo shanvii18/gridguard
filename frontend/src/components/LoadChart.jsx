@@ -65,16 +65,16 @@ export default function LoadChart({ trace, budgetKw, ceilingKw, stale = false, s
                 ))}
               </defs>
               <CartesianGrid stroke="var(--grid)" vertical={false} />
-              <XAxis dataKey="t" tickFormatter={fmtTime} stroke="#8592a3" tick={{ fontSize: 12 }} minTickGap={48} tickLine={false} axisLine={{ stroke: '#1e2834' }} />
-              <YAxis domain={[0, 80]} ticks={[0, 20, 40, 60, 80]} stroke="#8592a3" tick={{ fontSize: 12 }} width={44} tickLine={false} axisLine={false} tickFormatter={(v) => (v === 80 ? '80 kW' : v)} />
-              <Tooltip content={<Tip />} cursor={{ stroke: '#9eabbb', strokeWidth: 1 }} />
+              <XAxis dataKey="t" tickFormatter={fmtTime} stroke="#8b939e" tick={{ fontSize: 12 }} minTickGap={48} tickLine={false} axisLine={{ stroke: '#262a31' }} />
+              <YAxis domain={[0, 80]} ticks={[0, 20, 40, 60, 80]} stroke="#8b939e" tick={{ fontSize: 12 }} width={44} tickLine={false} axisLine={false} tickFormatter={(v) => (v === 80 ? '80 kW' : v)} />
+              <Tooltip content={<Tip />} cursor={{ stroke: '#a3abb5', strokeWidth: 1 }} />
               {SERIES.map((s) => (
                 <Area key={s.key} type="stepAfter" dataKey={s.key} stackId="1" stroke={s.color} strokeWidth={2}
                   fill={`url(#lc-${s.key})`} isAnimationActive={false} />
               ))}
-              <ReferenceLine y={budgetKw} stroke="#d8f3ff" strokeWidth={1.5}
-                label={{ value: `${budgetKw} kW budget`, position: 'right', fill: '#d8f3ff', fontSize: 12, dy: 8, fontFamily: 'var(--mono)' }} />
-              <ReferenceLine y={ceilingKw} stroke="#ff4d5e" strokeDasharray="2 4"
+              <ReferenceLine y={budgetKw} stroke="#dfe3e8" strokeWidth={1.5}
+                label={{ value: `${budgetKw} kW budget`, position: 'right', fill: '#dfe3e8', fontSize: 12, dy: 8, fontFamily: 'var(--mono)' }} />
+              <ReferenceLine y={ceilingKw} stroke="#e5484d" strokeDasharray="2 4"
                 label={{ value: `${ceilingKw} kW ceiling`, position: 'right', fill: '#ff8a95', fontSize: 12, dy: -8, fontFamily: 'var(--mono)' }} />
             </AreaChart>
           </ResponsiveContainer>
@@ -82,8 +82,8 @@ export default function LoadChart({ trace, budgetKw, ceilingKw, stale = false, s
       )}
       <div className="legend" aria-hidden={table}>
         {SERIES.map((s) => <span key={s.key}><span className="swatch" style={{ background: s.color }} />{s.label}</span>)}
-        <span><span className="swatch" style={{ background: '#d8f3ff', height: 2, verticalAlign: 3 }} />Budget</span>
-        <span><span className="swatch" style={{ background: '#ff4d5e', height: 2, verticalAlign: 3 }} />Ceiling</span>
+        <span><span className="swatch" style={{ background: '#dfe3e8', height: 2, verticalAlign: 3 }} />Budget</span>
+        <span><span className="swatch" style={{ background: '#e5484d', height: 2, verticalAlign: 3 }} />Ceiling</span>
       </div>
     </section>
   )
