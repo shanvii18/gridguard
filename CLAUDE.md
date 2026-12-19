@@ -37,7 +37,7 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | 11 | Bedrock report + template fallback | ✅ | ✅ | ◐ | template works now; Bedrock only if the support case unblocks it (optional) |
 | H | Amplify Hosting live link (no DEMO banner) | ✅ | ✅ | ✅ | `main.<id>.amplifyapp.com` shows live data |
 | P2 | Quick Warm / Full Hot + vacation mode | ✅ | ✅ | ✅ | Heat now + request form offer Quick warm 40 °C / Full hot 55 °C · "Going away?" card: no heating until the return date, routines resume. See D9 |
-| V | Video ≤ 2:55 (script below) | ◐ shot list | — | ⬜ | unlisted YouTube link opens signed-out. Shot list ready: `docs/video-shot-list.md`; not recorded yet |
+| V | Video ≤ 2:55 (script below) | ◐ footage recorded Dec 19 | — | ⬜ | unlisted YouTube link opens signed-out. Shot list ready: `docs/video-shot-list.md`; not recorded yet |
 | W | Writeup + README | ✅ final (`docs/writeup.md`) | — | ⬜ | submitted. Only the video link is missing (`VIDEO LINK HERE`) |
 | P1 | Predictive overload / urgent hot water / cold-wave | ✅ | ✅ | ✅ | Started Dec 18 on Shanvi's call (all P0 accepted on AWS). Urgent "Heat now" first in line, never over 68 kW · Cold wave button → longer heat-ups start earlier · "Overload risk in ~N min (heuristic)" line on admin. See D8 |
 | UI | Premium SaaS look (Shanvi's UI v2 brief + her feedback) | ✅ | ✅ | ✅ | Live check Dec 19 00:51–01:01 IST (simulator + 30 seeded requests): 6/6 live, 20 geysers at 63–68 kW, pump ON → replan in 6 s and 66.8–67.5 kW, F07 stuck thermostat → alert in ~73 s, Fix it → resolved, Today's impact filled (peak 67.2 kW, 0 min over budget) |
@@ -275,7 +275,18 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
-### 2026-12-19 13:10 IST — Manas (morning) → Shanvi  ← NEWEST, READ FIRST
+### 2026-12-19 20:30 IST — Shanvi (day) → Manas  ← NEWEST, READ FIRST
+**Everything is on GitHub `main`. Start with `git pull`.** No code changed in this slot (site frozen). Nothing deployed, nothing deleted in AWS.
+- **Video footage recorded (Shanvi), not edited or uploaded yet:** landing, resident (phone), pump ON / pump OFF, CloudWatch `building_load_change` line (19:09 IST), stuck-thermostat fault on F07, DynamoDB alerts row, internet cut/restore, Insights. Shanvi edits it with an AI voice-over (ElevenLabs, free plan: credit "Voice: ElevenLabs") and an animated architecture diagram.
+- **Simulator runs today (Shanvi asked for 20 min each):** 11:48 (10 min), 12:11 (10 min), 17:53, 18:13, 18:40, 19:04 (20 min each) + `seed_morning.py --first-in 40 --second-in 55` (30 requests per run, they expire by themselves). ≈ 15,000 IoT messages ≈ $0.02. **Tip:** a restarted simulator has no cached plans → press **Replan now** (or invoke the scheduler with `{"reason":"demo","resend":true}`) and ~20 geysers light up within a minute.
+- **Left open in AWS:** F07 has an **open** stuck-thermostat alert (simulator stopped before "Fix it"). Before any new recording: start the simulator → F07 → **Fix it**.
+- **Amplify 404 rule: dropped.** The new Amplify console has no "Rewrites and redirects" setting; the app works, judges won't type wrong links.
+- **Checked:** 263 pytest pass · `npm run lint` clean · `npm run build` passes · AWS identity `shanvi` · repo public · Shanvi's Builder Center student verification done ("You're already verified").
+- **Manas, next (writeup):** see the prompt Shanvi sends you. `docs/writeup.md` stays the source; add a short form version for the submission form; AI tools list must include Claude Code + ElevenLabs (voice-over); "VIDEO LINK HERE" stays until Shanvi uploads the video.
+- **Tracker ticks changed:** none (V stays ◐: footage recorded, not uploaded; W Accept waits for submission).
+- **Tests:** 263 pytest pass.
+
+### 2026-12-19 13:10 IST — Manas (morning) → Shanvi
 **Everything is on GitHub `main` (`0f43288` or newer). Start with `git pull`.** Frontend only: no `sam deploy`, nothing in AWS deleted. One 10-min simulator run by Manas (12:57–13:07 IST, with your OK via Manas) + `seed_morning.py` 30 requests (expire by themselves), ≈1,600 IoT messages ≈ $0.002.
 - **New look (Manas picked each from a preview):** `65f78f0` graphite theme (neutral grey background/cards instead of navy, no coloured page wash; heating stays amber, ready blue, fault red) · `180e6bb` main buttons coral `#f97316` with dark text.
 - **Landing tidy (`b19c8b8`):** building labels moved under the building in two lines, F-flat example card under the building, chart label moved off the line, "Welcome" removed, "Try the demo" link removed from the hero (demo = Manager demo / Resident demo in the sign-in card).
