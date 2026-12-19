@@ -6,7 +6,7 @@ Same facts as `docs/writeup.md` (the full version). Pick the length the form all
 
 ## Version A (about 400 words)
 
-**Problem.** STORY HERE (1 true sentence in your own words; delete this note). In Indian apartment buildings, most geysers switch on in the same 30 minutes before office and college. A 50-flat building can need about 90 kW while its supply safely gives about 72 kW: tripped breakers and a costly bigger sanctioned load. Residents only care that the water is hot when they need it.
+**Problem.** Every winter morning, everyone wants hot water before 8, so every geyser goes on at once. In Indian apartment buildings, most geysers switch on in the same 30 minutes before office and college. A 50-flat building can need about 90 kW while its supply safely gives about 72 kW: tripped breakers and a costly bigger sanctioned load. Residents only care that the water is hot when they need it.
 
 **What we built.** GridGuard lets residents say when they need hot water, and decides when each geyser heats so the building stays under a 68 kW budget. Residents set a time or routine and get a plan or an honest ETA; they can press Heat now, opt out, or go on vacation. The manager sees a live 50-flat digital twin, the power gauge, fault alerts and a three-mode comparison. Scheduling is deadline-first with rotating delays (no credits, no penalties). A physics rule flags stuck thermostats. Cached plans keep running offline. Residents see only their own flat.
 
