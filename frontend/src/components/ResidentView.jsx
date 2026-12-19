@@ -369,7 +369,7 @@ function Calculator({ est, tariff }) {
   return (
     <details className="panel advanced">
       <summary>
-        <span><span className="eyebrow">Advanced</span><span className="adv-title">Heating calculator: how long will my geyser take?</span></span>
+        <span><span className="eyebrow">Advanced</span><span className="adv-title">Heating calculator</span></span>
         <span className="chev" aria-hidden="true">▾</span>
       </summary>
       <div className="panel-head" style={{ marginTop: 12 }}>
@@ -529,7 +529,7 @@ export default function ResidentView({ name, flatId }) {
               <Calculator est={data.heating_estimate} tariff={tariff} />
             </div>
           </div>
-          <p className="footnote">Simulated building with virtual geysers. Ready times are estimates from the heating model. You only ever see your own flat.</p>
+          <p className="footnote">Simulated building · times are estimates · you see only your flat.</p>
         </>
       )}
     </main>
