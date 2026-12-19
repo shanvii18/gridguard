@@ -187,7 +187,7 @@ function Hero({ data }) {
               </p>
             )}
             <Timeline segs={segs} ready={ready} />
-            <p className="footnote" title={`Plan version ${plan.version}`}>Saved on your geyser: even if the internet drops, it follows this plan until {fmtDateTime(plan.valid_until)}.</p>
+            <p className="footnote" title={`Plan version ${plan.version}`}>Saved on your geyser · works offline until {fmtDateTime(plan.valid_until)}.</p>
           </>
         )}
       </div>
@@ -250,19 +250,19 @@ function Controls({ data, onChanged, flatId }) {
         <div data-tour="heat-now">
           <div className="eyebrow">Need it sooner?</div>
           <h2 style={{ marginTop: 6 }}>Heat now</h2>
-          <p className="muted small" style={{ margin: '6px 0 12px' }}>Urgent: you go first in line. It starts straight away if the building has spare power; if not, you see the earliest time it can start.</p>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>You go first. Starts now if there is spare power, else you see when.</p>
           <div className="row">
             <button className="btn primary" onClick={() => heatNow('full')} disabled={!!busy || !managed || !!away}><Bolt style={{ width: 16 }} />{busy === 'heat' ? 'Asking…' : `Full hot · ~${Math.round(minutesFor(est, 55))} min`}</button>
             <button className="btn" onClick={() => heatNow('quick')} disabled={!!busy || !managed || !!away}>{`Quick warm · ~${Math.round(minutesFor(est, 40))} min`}</button>
           </div>
-          <p className="tiny dim" style={{ marginTop: 8 }}>Full hot = 55 °C. Quick warm = 40 °C, ready sooner and uses less power.</p>
+          <p className="tiny dim" style={{ marginTop: 8 }}>Full hot 55 °C · Quick warm 40 °C (faster, less power).</p>
           {!managed && <p className="small muted" style={{ marginTop: 8 }}>Switch GridGuard on to use Heat now.</p>}
           {away && <p className="small muted" style={{ marginTop: 8 }}>You're in vacation mode. End it below to heat now.</p>}
         </div>
         <div data-tour="opt-switch">
           <div className="eyebrow">Your choice</div>
           <h2 style={{ marginTop: 6 }}>GridGuard scheduling</h2>
-          <p className="muted small" style={{ margin: '6px 0 12px' }}>On: GridGuard picks a safe time to heat your water, and it is still hot when you need it. Off: your geyser uses its own timer. You can change this any time.</p>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>On: GridGuard picks a safe time. Off: your geyser uses its own timer.</p>
           <label className="switch">
             <input type="checkbox" checked={managed} onChange={toggle} disabled={!!busy} />
             <span className="track" aria-hidden="true" />
@@ -312,7 +312,7 @@ function Vacation({ away, flatId, busy, setBusy, setMsg, setErr, onChanged }) {
         </>
       ) : (
         <>
-          <p className="muted small" style={{ margin: '6px 0 12px' }}>No heating while you're away, so no wasted power. Your saved times start again on the day you're back.</p>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>No heating while you're away. Saved times restart when you're back.</p>
           <div className="row">
             <label className="field" style={{ margin: 0 }}><span className="label">Back on</span>
               <input type="date" value={day} min={tomorrow} onChange={(e) => setDay(e.target.value)} />
@@ -436,7 +436,7 @@ function RequestForm({ onCreated, disabled, flatId }) {
     <section className="panel" data-tour="request-form">
       <div className="eyebrow">Smart pre-heat</div>
       <h2 style={{ marginTop: 6 }}>When do you need hot water?</h2>
-      <p className="muted small" style={{ marginTop: 4 }}>You choose when you need it. GridGuard switches your geyser on at the right time.</p>
+      <p className="muted small" style={{ marginTop: 4 }}>You pick the time. GridGuard picks when to heat.</p>
       <form onSubmit={submit} style={{ display: 'grid', gap: 16, marginTop: 14 }}>
         <label className="field"><span className="label">Ready by (IST)</span>
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
@@ -521,7 +521,7 @@ export default function ResidentView({ name, flatId }) {
                     { label: 'Water pump', kw: metrics.building.pump_kw ?? 0, color: SERIES_COLORS.pump, keep: true },
                     { label: 'Other building loads', kw: metrics.building.other_kw ?? 0, color: '#b39ddb' },
                   ]}
-                  caption="Simulated building. The spare part is what all the managed geysers share; GridGuard fits every heat-up inside it, so the building stays within budget." />
+                  caption="Simulated building. Every heat-up fits in the spare part." />
               )}
             </div>
             <div className="stack">

@@ -73,7 +73,7 @@ export default function PowerRing({ title, parts, budget, ceiling, max = 80, cen
             {legend.map((p) => (
               <li key={p.label}><i style={{ background: p.color }} /> {p.label} <b className="mono">{(p.kw || 0).toFixed(1)} kW</b></li>
             ))}
-            {!noData && <li className="sp"><i className="free" /> Spare under the {budget} kW budget <b className="mono">{Math.max(0, budget - total).toFixed(1)} kW</b></li>}
+            {!noData && <li className="sp"><i className="free" /> Spare (of {budget} kW) <b className="mono">{Math.max(0, budget - total).toFixed(1)} kW</b></li>}
           </ul>
         </div>
       </div>

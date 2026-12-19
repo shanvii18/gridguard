@@ -144,7 +144,7 @@ export default function App() {
         <AuthScreen onSignedIn={setSession} />
       ) : session.role === 'admin' && view === 'resident' ? (
         <>
-          <div className="preview-note" role="status">Admin preview · flat <b className="mono">{asFlat}</b> exactly as its resident sees it. Changes here are real for that flat.</div>
+          <div className="preview-note" role="status">Admin preview · flat <b className="mono">{asFlat}</b> as its resident sees it. Changes are real.</div>
           <ResidentView key={asFlat} flatId={asFlat} />
         </>
       ) : session.role === 'admin' ? (
