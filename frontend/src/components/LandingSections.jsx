@@ -34,7 +34,7 @@ export function ProductSection() {
         </figure>
         <figure className="phone">
           <div className="notch" aria-hidden="true" />
-          <img src="/shots/resident.jpg" alt="GridGuard resident page: hot water ready by 07:30, geyser on 06:05 to 06:35, plan saved on the geyser" loading="lazy" />
+          <img src="/shots/resident.jpg" alt="GridGuard resident page: building at capacity, so the flat gets its earliest ready time, with the heating timeline" loading="lazy" />
           <figcaption>Resident · one flat</figcaption>
         </figure>
       </div>

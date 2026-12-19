@@ -178,7 +178,7 @@ function Hero({ data }) {
             </div>
             {plan.infeasible ? (
               <p className="lede"><span className="pill warning" style={{ marginRight: 8 }}>⚠ building at capacity</span>
-                {next ? `${fmtTime(next.next_ready || next.ready_by)} was not possible: too many geysers need power at that time. ` : ''}This is the earliest time your water can be hot without overloading the building.</p>
+                {next ? `${fmtTime(next.next_ready || next.ready_by)} was full. ` : ''}This is the earliest safe time.</p>
             ) : (
               <p className="lede">
                 {heating ? <><Flame style={{ width: 15, verticalAlign: -2, color: 'var(--heat)' }} /> Heating now. </> : null}
