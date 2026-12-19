@@ -7,7 +7,7 @@
 
 ## The problem
 In an Indian apartment building, most storage geysers switch on in the same 30 minutes before office and
-college. A 50-flat building with a 30 kW base load and 30 geysers of 2 kW each reaches about **90 kW**, but
+college. For example, a 50-flat building with a 30 kW base load and 30 geysers of 2 kW each reaches about **90 kW**, but
 its 100 kVA supply safely gives about **72 kW**. The risk is tripped breakers, a stressed transformer and an
 expensive sanctioned-load upgrade. Residents don't care *when* their geyser runs; they care that the water is
 hot *when they need it*.
@@ -16,23 +16,23 @@ hot *when they need it*.
 GridGuard lets residents say **when** they need hot water, and decides **when each geyser heats** so the
 building stays under a 68 kW planning budget (4 kW below the 72 kW ceiling).
 
-1. **Smart pre-heat:** a ready-by time becomes computed heating slots for that flat.
+1. **Smart pre-heat:** a ready-by time becomes computed heating slots for that flat (Resident view: pick a time, press **Save**).
 2. **Recurring routines:** daily, weekday, weekend or chosen days, in IST.
-3. **Dynamic load balancing:** when the water pump or base load changes, capacity is recomputed and the plan is redone within seconds.
+3. **Dynamic load balancing:** when the water pump or base load changes, capacity is recomputed and the plan is redone within seconds (Control room: **Water pump ON** / **Pump OFF**).
 4. **Automatic fairness:** earliest deadline first; unavoidable delays rotate between flats. No credits, no penalties.
-5. **50-device digital twin:** every flat's live state (heating, queued, paused, idle, override).
+5. **50-device digital twin:** every flat's live state (heating, queued, paused, idle, override) in the Control room; **Under the hood** lights each AWS stage only from live data.
 6. **Live comparison:** without GridGuard vs individual timers vs GridGuard on identical mornings.
 7. **Heating calculator:** tank volume, inlet and target temperature, rated power and loss factor, all editable.
 8. **Impact metrics:** peak kW, minutes above the limit, ready-on-time %, modelled kWh and cost.
-9. **Offline and opt-in:** cached schedules keep running under a safe local budget; residents can opt out or back in; "Heat now" never bypasses the budget.
-10. **Fault detection:** a physics-based energy check flags a suspected stuck thermostat.
+9. **Offline and opt-in:** cached schedules keep running under a safe local budget (**Cut internet** / **Restore internet**); residents can opt out or back in; **Heat now** never bypasses the budget.
+10. **Fault detection:** a physics-based energy check flags a suspected stuck thermostat (**Simulate stuck thermostat**, then **Fix it**).
 11. **Admin summary:** three plain-language bullets grounded in the computed metrics. The live site uses the deterministic template; the Amazon Bedrock path is built and number-checked but switched off (it is a paid service).
 12. **Privacy and benchmark:** residents see only their own flat; 100 seeded mornings with identical inputs.
 
 Also built once those twelve worked on AWS:
 - **Urgent hot water:** "Heat now" goes first in line, but only inside free capacity; it never pushes the building over 68 kW.
-- **Cold-wave adjustment (approximate):** a colder inlet estimate makes heat-ups longer, so they start earlier.
-- **Overload warning (heuristic):** the control room shows "overload risk in ~N min" from the recent load trend and the planned geysers. It is not a trained model.
+- **Cold-wave adjustment (approximate):** a colder inlet estimate makes heat-ups longer, so they start earlier (**Cold wave** button).
+- **Overload warning (heuristic):** the Control room shows "Overload risk in ~N min" (or "No overload expected") from the recent load trend and the planned geysers. It is not a trained model.
 - **Quick warm / Full hot** (40 °C or 55 °C) and **vacation mode** (no heating until the return date, routines resume after).
 
 ## How it works
@@ -79,12 +79,12 @@ Cost uses an assumed scenario tariff of ₹8/kWh for the whole building.
 The 50 geysers are simulated, but they talk to the real AWS stack over IoT Core, and every step below was checked in DynamoDB and CloudWatch.
 - **Pre-heat:** 30 morning requests → 30 plans → every command accepted by its geyser; 20 geysers heated together at about 62 kW, never above 68 kW. A ready-by time set in the web app became a plan and a command in about 3 seconds.
 - **Load balancing:** switching the water pump on or off triggered a new plan within seconds, and the building stayed at 58–59 kW.
-- **Fault:** an injected stuck thermostat on F07 opened exactly one alert in the admin view (1.24 kWh against a 1.22 kWh threshold, using a labelled demo fast-forward); clearing it resolved the alert.
-- **Offline:** with the cloud disconnected, 18 geysers kept heating from their cached plans; on reconnect every plan was resent.
+- **Fault:** **Simulate stuck thermostat** on F07 opened exactly one alert in the Control room (1.24 kWh against a 1.22 kWh threshold, using a labelled demo fast-forward); **Fix it** resolved the alert.
+- **Offline:** after **Cut internet**, 18 geysers kept heating from their cached plans; after **Restore internet** every plan was resent.
 - **Privacy:** the API refused a resident of F01 who asked for F02's plan (HTTP 403); a newly signed-up resident landed straight in their own flat's view.
 - **Fairness:** with 48 crowded requests and the pump on, the flats that could not fit got an honest "earliest ready at" time instead of a broken promise.
 - **Opt-out and opt-in:** a flat that opted out and back in got its plan re-issued under a new version.
-- **Final check of the web app (Dec 19, 00:51–01:01 IST):** all six AWS stages live; 20 geysers at 63–68 kW; water pump on → new plan in 6 s, load 66.8–67.5 kW; a stuck thermostat on F07 → alert in about 73 s, fixed → resolved; today's peak 67.2 kW with 0 minutes over the budget.
+- **Final check of the web app (Dec 19, 00:51–01:01 IST):** **Under the hood** showed all six AWS stages live; 20 geysers at 63–68 kW; water pump on → new plan in 6 s, load 66.8–67.5 kW; a stuck thermostat on F07 → alert in about 73 s, fixed → resolved; today's peak 67.2 kW with 0 minutes over the budget.
 
 ## Limits and next steps
 - Everything is simulated: virtual geysers and an assumed building (22–31 kW base load, 5 kW pump). A pilot needs smart plugs or relay modules and a real meter feed.
@@ -95,6 +95,8 @@ The 50 geysers are simulated, but they talk to the real AWS stack over IoT Core,
 
 ## AI coding tools used
 - **Claude Code** (Anthropic): code, tests, infrastructure template and documentation, reviewed and run by the team.
+- **Claude** (Anthropic): design previews and help with editing the demo video.
+- **ElevenLabs:** AI voice-over in the demo video (free plan).
 
 ## Team
 - **Shanvi Verma** (lead): AWS architecture, security, IoT, Lambdas, API, Cognito, web app, deployment.
