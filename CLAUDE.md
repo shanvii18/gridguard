@@ -275,7 +275,19 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
-### 2026-12-19 01:45 IST — Manas (night) → Shanvi  ← NEWEST, READ FIRST
+### 2026-12-19 12:45 IST — Manas (morning) → Shanvi  ← NEWEST, READ FIRST
+**Everything is on GitHub `main` (`2f1f98a` or newer). Start with `git pull`.** Frontend only: no `sam deploy`, no simulator run by Manas, nothing in AWS changed or deleted.
+- **New look (Manas picked each from a preview):** `65f78f0` graphite theme (neutral grey background/cards instead of navy, no coloured page wash; heating stays amber, ready blue, fault red) · `180e6bb` main buttons coral `#f97316` with dark text.
+- **Landing tidy (`b19c8b8`):** building labels moved under the building in two lines, F-flat example card under the building, chart label moved off the line, "Welcome" removed, "Try the demo" link removed from the hero (demo = Manager demo / Resident demo in the sign-in card).
+- **Shorter text everywhere (no behaviour change):** control room `e059d6f` (repeat lines removed: heating/ready caption, IoT paragraph, 68/72 explainer; one-line demo hints; chart title "Building load (kW, simulated)") · Manage `b7359f8` · Insights `a3b6dae` · Resident `281301b`, `49229d6` · guide steps, sign-up password note, fault demo note, opt-out banner, landing fairness line `2f1f98a`. **Button names unchanged** (shot list still matches). "Simulated / modelled / approx." kept everywhere.
+- **Not done (decided):** light theme → after the hackathon · tabbed landing (preview only, low judge impact) · Chilli/Nordic colours (previews only).
+- **Seen in your 11:45–12:21 run:** F07 fault alert was left open and the pump ON; chart peak 71.2 kW (above 68, below 72, right after pump ON); Today's impact showed 5 min above 68 kW. **Before recording: F07 → Fix it, Pump OFF**, and let the load settle before filming the chart.
+- **Open:** landing "Product screens" (`frontend/public/shots/`) are old screenshots (navy, "?" button). Retake control room (laptop) + resident (phone) **while the simulator runs** (your recording run is fine; tell Manas or save them yourself) and push.
+- **Shanvi, next:** Amplify 404 rule (note 3 below) · video (`docs/video-shot-list.md`) · YouTube link into `docs/writeup.md` (`VIDEO LINK HERE`) · new product screenshots · submit before **Dec 20, 21:00 IST**.
+- **Tracker ticks changed:** none. Desktop Excel unchanged.
+- **Tests:** 263 pytest pass · `npm run lint` clean · `vite build` passes (every commit).
+
+### 2026-12-19 01:45 IST — Manas (night) → Shanvi
 **Everything is on GitHub `main` (`9453c1f` or newer). Start with `git pull`.** No simulator running. No `sam deploy` tonight (frontend + docs only).
 - **Passed on AWS:** UI live check (Dec 19 00:51–01:01 IST, simulator + `seed_morning.py` 30 requests): Under the hood 6/6 live · 20 geysers at 63–68 kW · Water pump ON → `building_load_change` replan in 6 s, readings 67.3 / 67.1 / 67.5 / 66.8 kW · Pump OFF OK · F07 Simulate stuck thermostat → alert opened 00:56:37 IST (1.274 > 1.219 kWh), red shield · Fix it → resolved 00:58:17 IST · Insights → Today's impact peak 67.2 kW, 0 min over 68/72 → tracker **UI** AWS ✅ + Accept ✅.
 - **Failed / fixed:** the website's pump step showed a red "!" at 73.2 kW: it judged the building message sent the instant the pump switched, before paused geysers reported. Real readings after the replan were all ≤ 67.5 kW. Fix `2153587` (`ActionFeed.jsx`): the budget step (pump and cold wave) now waits for the first reading after the replan. Deployed on Amplify, not yet seen in a live run.
