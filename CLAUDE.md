@@ -275,15 +275,16 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
-### 2026-12-19 12:45 IST — Manas (morning) → Shanvi  ← NEWEST, READ FIRST
-**Everything is on GitHub `main` (`2f1f98a` or newer). Start with `git pull`.** Frontend only: no `sam deploy`, no simulator run by Manas, nothing in AWS changed or deleted.
+### 2026-12-19 13:10 IST — Manas (morning) → Shanvi  ← NEWEST, READ FIRST
+**Everything is on GitHub `main` (`0f43288` or newer). Start with `git pull`.** Frontend only: no `sam deploy`, nothing in AWS deleted. One 10-min simulator run by Manas (12:57–13:07 IST, with your OK via Manas) + `seed_morning.py` 30 requests (expire by themselves), ≈1,600 IoT messages ≈ $0.002.
 - **New look (Manas picked each from a preview):** `65f78f0` graphite theme (neutral grey background/cards instead of navy, no coloured page wash; heating stays amber, ready blue, fault red) · `180e6bb` main buttons coral `#f97316` with dark text.
 - **Landing tidy (`b19c8b8`):** building labels moved under the building in two lines, F-flat example card under the building, chart label moved off the line, "Welcome" removed, "Try the demo" link removed from the hero (demo = Manager demo / Resident demo in the sign-in card).
 - **Shorter text everywhere (no behaviour change):** control room `e059d6f` (repeat lines removed: heating/ready caption, IoT paragraph, 68/72 explainer; one-line demo hints; chart title "Building load (kW, simulated)") · Manage `b7359f8` · Insights `a3b6dae` · Resident `281301b`, `49229d6` · guide steps, sign-up password note, fault demo note, opt-out banner, landing fairness line `2f1f98a`. **Button names unchanged** (shot list still matches). "Simulated / modelled / approx." kept everywhere.
 - **Not done (decided):** light theme → after the hackathon · tabbed landing (preview only, low judge impact) · Chilli/Nordic colours (previews only).
 - **Seen in your 11:45–12:21 run:** F07 fault alert was left open and the pump ON; chart peak 71.2 kW (above 68, below 72, right after pump ON); Today's impact showed 5 min above 68 kW. **Before recording: F07 → Fix it, Pump OFF**, and let the load settle before filming the chart.
-- **Open:** landing "Product screens" (`frontend/public/shots/`) are old screenshots (navy, "?" button). Retake control room (laptop) + resident (phone) **while the simulator runs** (your recording run is fine; tell Manas or save them yourself) and push.
-- **Shanvi, next:** Amplify 404 rule (note 3 below) · video (`docs/video-shot-list.md`) · YouTube link into `docs/writeup.md` (`VIDEO LINK HERE`) · new product screenshots · submit before **Dec 20, 21:00 IST**.
+- **Done:** landing "Product screens" retaken during that live run (`0f43288`): control room (12 geysers heating, 50.5 kW, all 50 healthy) and resident F12 ("Earliest ready at 13:45", building at capacity). Landing chart and building now sit on the same level (`fbb2d84`). Capacity message shortened: "13:17 was full. This is the earliest safe time."
+- **Hackathon rules re-read (page updated Dec 16):** submission = public repo ✅ (first commit Dec 17 08:11 IST) + YouTube video < 3 min, public/unlisted, checked signed-out, **AWS visibly working in it** + writeup with AI tools ✅. Form: one per team, closes **Sun Dec 20 midnight IST**; link is on the hackathon page after "Check in". **Each member must register with their own account** (a captain cannot register the team). Builder Center student verification: Manas done; Shanvi please finish.
+- **Shanvi, next:** Amplify 404 rule (note 3 below) · video (`docs/video-shot-list.md`) · YouTube link into `docs/writeup.md` (`VIDEO LINK HERE`) · your Builder Center verification + check both of us are registered · submit before **Dec 20, 21:00 IST**.
 - **Tracker ticks changed:** none. Desktop Excel unchanged.
 - **Tests:** 263 pytest pass · `npm run lint` clean · `vite build` passes (every commit).
 
