@@ -157,7 +157,7 @@ function Hero({ data }) {
         {optedOut ? (
           <>
             <div className="ready">Your geyser runs<br /><em style={{ color: 'var(--cold)' }}>on its own timer.</em></div>
-            <p className="lede">You have opted out of GridGuard scheduling. Switch it back on below whenever you like; the building plans around your geyser either way.</p>
+            <p className="lede">GridGuard scheduling is off. Switch it on below any time.</p>
           </>
         ) : awayUntil && !segs.some((x) => x.status !== 'cancelled' && new Date(x.end) > new Date()) ? (
           <>

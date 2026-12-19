@@ -313,7 +313,7 @@ export function BuildingsSection() {
 const FAQ = [
   ['Will residents have to change their routine?', 'No. They say when they need hot water; GridGuard picks when to heat.'],
   ['Does it cut the electricity bill?', `Not by much, and we say so: the same water is heated (${BENCH.kwh.timer} → ${BENCH.kwh.gridguard} kWh per simulated morning). The gain is the peak your supply has to carry.`],
-  ['What happens when everyone needs water at once?', 'Deadlines go first. If a few flats cannot be ready on time, they see the earliest time, and delays rotate so the same flat is not always last.'],
+  ['What happens when everyone needs water at once?', 'Deadlines go first. If a flat can\'t be on time, it sees when, and delays rotate.'],
   ['What if a resident needs hot water right now?', '"Heat now" puts them first in line, as long as the building has spare power.'],
   ['Is this running in a real building?', `Not yet. The demo is a simulated building of 50 geysers running on AWS, and every result is modelled (${BENCH.mornings} simulated mornings), not measured.`],
 ]

@@ -66,7 +66,7 @@ export const ACTIONS = {
   ] },
   replan: { title: 'Replan now', needsLive: false, steps: [replanStep('Every flat re-planned (AWS Lambda)')] },
   inject_fault: { title: 'Simulate stuck thermostat', needsLive: true, flat: true,
-    note: 'Demo fast-forward: this geyser starts as if it had already been heating far past a normal cycle, so the alert shows in about a minute. In real life it is caught 8–14 min after a normal cycle would end.',
+    note: 'Demo fast-forward: alert in ~1 min. In real life it is caught 8–14 min after a normal cycle.',
     steps: [
     { id: 'draw', label: 'Geyser keeps drawing full power', wait: 90, check: (c) => {
       const t = flatOf(c.data, c.flat)

@@ -224,7 +224,7 @@ export default function AuthScreen({ onSignedIn }) {
             <PasswordField label="Repeat password" value={password2} onChange={setPassword2} autoComplete="new-password" />
             <Err />
             <button className="btn primary block" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
-            <div className="trust"><Shield /><span>Your password is encrypted and stored by Amazon Cognito. Nobody at GridGuard or your society can read it, not even the developers. You can always reset it by email.</span></div>
+            <div className="trust"><Shield /><span>Amazon Cognito keeps your password encrypted. Nobody can read it. Reset it by email any time.</span></div>
           </form>
         )}
 
