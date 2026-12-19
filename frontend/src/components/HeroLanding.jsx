@@ -72,7 +72,7 @@ function PeakStory() {
         <path className="ps-gg-area" d={area(gridguard)} fill="url(#ps-gg)" />
         <path className="ps-gg-glow" d={line(gridguard)} pathLength="1" fill="none" stroke="#e8a33d" strokeWidth="6" filter="url(#ps-glow)" />
         <path className="ps-gg" d={line(gridguard)} pathLength="1" fill="none" stroke="#ffc46b" strokeWidth="2.4" strokeLinejoin="round" />
-        <text className="ps-gg-lab ps-lab heat strong" x={x(30)} y={y(gridguard[30]) - 10}>GridGuard · under budget</text>
+        <text className="ps-gg-lab ps-lab heat strong" x={x(30)} y={y(gridguard[30]) - 18}>GridGuard · under budget</text>
       </svg>
       <figcaption>
         <span><i className="sw un" />Without GridGuard</span>
@@ -183,7 +183,7 @@ function LiveEvents() {
     <div className="live-events" aria-hidden="true">
       <div key={k} className="lev">
         <span className="lev-ic">{e.ic}</span>
-        <span><b>{e.t}</b><em>{e.s}</em><i className="lev-ex">example</i></span>
+        <span><b>{e.t} <i className="lev-ex">example</i></b><em>{e.s}</em></span>
       </div>
     </div>
   )
@@ -210,6 +210,7 @@ function ModelTower() {
     <>
       <Tower twin={TWINS[mode]} totalKw={SHOWCASE[mode].kw} compact budgetKw={BUDGET} ceilingKw={CEILING} />
       <div className={`hl-tw-cap ${mode}`}>{mode === 'unmanaged' ? 'All at once' : 'GridGuard'} · {Math.round(SHOWCASE[mode].kw)} kW · <span className="dim">sim</span></div>
+      <div className="hl-tw-sub"><span>{SHOWCASE[mode].heating.length} heating · 50 flats</span><span><span className="b">{BUDGET} kW budget</span> · <span className="c">{CEILING} kW supply</span></span></div>
     </>
   )
 }
@@ -240,8 +241,6 @@ export default function HeroLanding() {
 
       <div className="hl-actions">
         <a className="btn primary hl-cta" href="#auth-card">Get started ↓</a>
-        <a className="btn ghost hl-try" href="/?demo=admin">Try the demo</a>
-        <span className="hl-try-note">No sign-in needed</span>
       </div>
 
       <div className="hl-proofs-head">What changed, morning after morning</div>

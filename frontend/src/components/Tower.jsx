@@ -218,8 +218,8 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
             <animate attributeName="opacity" values=".55;1;.55" dur="3s" repeatCount="indefinite" />
           </line>
           <line x1={X0 - 4} x2={X1 + 18} y1={yBudget} y2={yBudget} stroke="#eef0f3" strokeWidth="1.4" />
-          <text x={X1 + 24} y={yCeil + 3} fontSize="10" fill="#ff8a95" fontFamily="var(--mono)">{ceilingKw} kW ceiling</text>
-          <text x={X1 + 24} y={yBudget + 4} fontSize="11" fill="#dfe3e8" fontFamily="var(--mono)" fontWeight="500">{budgetKw} kW budget</text>
+          {!compact && <text x={X1 + 24} y={yCeil + 3} fontSize="10" fill="#ff8a95" fontFamily="var(--mono)">{ceilingKw} kW ceiling</text>}
+          {!compact && <text x={X1 + 24} y={yBudget + 4} fontSize="11" fill="#dfe3e8" fontFamily="var(--mono)" fontWeight="500">{budgetKw} kW budget</text>}
           {/* the number itself lives in the power gauge (one place for "right now"); the haze shows the level */}
         </g>
 
@@ -267,11 +267,11 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
 
         {/* ground */}
         <line x1="24" x2={X1 + 60} y1={GROUND + 1} y2={GROUND + 1} stroke="#33383f" />
-        <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="12" fill="#a3abb5" fontFamily="var(--sans)">
+        {!compact && <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="12" fill="#a3abb5" fontFamily="var(--sans)">
           {ambient ? 'GridGuard · 50 flats' : <>
             <tspan fill="#e8a33d" fontWeight="600">{counts.heating || 0} heating</tspan> · <tspan fill="#5aa9e6" fontWeight="600">{counts.ready || 0} ready</tspan> · 50 flats
           </>}
-        </text>
+        </text>}
       </svg>
       {tip && (
         <div className="tower-tip" style={{ left: tip.x, top: tip.y }}>

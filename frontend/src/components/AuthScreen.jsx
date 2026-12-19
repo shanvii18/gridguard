@@ -140,8 +140,7 @@ export default function AuthScreen({ onSignedIn }) {
       <section className="auth-card" id="auth-card" aria-live="polite">
         {step === 'choose' && (
           <>
-            <div className="eyebrow">Welcome</div>
-            <h2 style={{ marginTop: 10 }}>Live here already?</h2>
+            <h2 style={{ marginTop: 0 }}>Live here already?</h2>
             <p className="lede">Residents and building managers sign in here.</p>
             <button className="choice" onClick={() => go('signin')}>
               <span className="ic" style={{ color: 'var(--heat)' }}><Key /></span>
