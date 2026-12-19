@@ -275,7 +275,7 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
-### 2026-12-19 21:15 IST — Manas (night) → Shanvi  ← NEWEST, READ FIRST
+### 2026-12-19 21:40 IST — Manas (night) → Shanvi  ← NEWEST, READ FIRST
 **Everything is on GitHub `main` (`b19a364` or newer). Start with `git pull`.** Docs only (site frozen). No simulator, no deploy, nothing in AWS changed.
 - **Writeup fact-check (`9330ce4`):** every number in `docs/writeup.md` matches `results/summary.json` (80.3 / 82.2 / 67.4 kW, −16 % / −18 %, worst 96.3 / 100.4 / 70.6, 95 / 95 / 0 mornings above 72 kW, 99.1 % on time, 0.9 % late = 44 of 5,000 flat-mornings, all opted-out F13/F37, ₹468–470 at ₹8/kWh, 8.3 / 13.5 min detection, 0 false alarms). Fixes: the 90 kW problem figure is now marked "For example" (it is the playbook example; the model uses 22–31 kW base load) · site/video button names added (Save, Water pump ON / Pump OFF, Under the hood, Cut internet / Restore internet, Simulate stuck thermostat / Fix it, Cold wave, Heat now, "Overload risk in ~N min" / "No overload expected").
 - **AI tools** (writeup + README): Claude Code · Claude (design previews, video editing help) · ElevenLabs (video voice-over, free plan). **Shanvi: if any other AI tool made the animated diagram or edited the video, add it** (rules: list every AI tool used).
@@ -283,6 +283,8 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - **README (`b19a364`):** "Demo video: VIDEO LINK HERE" + writeup link in the header, "Without GridGuard" instead of "Unmanaged", AI tools match, 90 kW marked as example. Links checked: live app 200, repo 200 (public). Licences credited (Apache-2.0 / MIT / OFL fonts).
 - **Shanvi, next:** upload the video (Unlisted is fine) → open it signed-out → replace **all three** `VIDEO LINK HERE` (`docs/writeup.md` line 6, `docs/writeup-short.md` Links line, `README.md` line 5) → commit + push → submit the form (repo link, YouTube link, writeup) **before Dec 20, 21:00 IST** → tick V and W in the tracker.
 - **Still open in AWS:** F07 stuck-thermostat alert (only matters if anyone records again).
+- **Later (21:40 IST):** short opening line added to the problem in both writeups ("Anyone who has lived in an Indian apartment or hostel knows the winter morning rush…"); a general truth, not an invented personal story. If either of us has a real moment (e.g. the MCB tripping at home), swap it in. GitHub DNS was flaky on Manas's Wi-Fi tonight; every push went through on retry.
+- **Before submitting, the only placeholder left is `VIDEO LINK HERE`** (3 places: `docs/writeup.md` line 6, `docs/writeup-short.md` Links line, `README.md` line 5). `grep -rn "VIDEO LINK HERE\|STORY HERE" docs README.md` must return nothing.
 - **Tracker ticks changed:** none. **Tests:** 263 pytest pass.
 
 ### 2026-12-19 20:30 IST — Shanvi (day) → Manas
