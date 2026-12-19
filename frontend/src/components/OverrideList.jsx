@@ -9,7 +9,7 @@ export default function OverrideList({ twin = [] }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <div><div className="eyebrow">Not scheduled by GridGuard</div><h2 style={{ marginTop: 6 }}>Overrides and opt-outs</h2></div>
+        <div><h2 style={{ marginTop: 0 }}>Overrides and opt-outs</h2></div>
         <span className="pill">{rows.length} flat{rows.length === 1 ? '' : 's'}</span>
       </div>
       {rows.length === 0 ? <p className="muted small">Every flat is scheduled by GridGuard.</p> : (
@@ -23,7 +23,7 @@ export default function OverrideList({ twin = [] }) {
           ))}
         </ul>
       )}
-      <p className="footnote">Their power is counted as uncontrolled load; GridGuard plans everyone else around it, still under the budget.</p>
+      <p className="footnote">Counted as outside load. Everyone else is planned around it.</p>
     </section>
   )
 }

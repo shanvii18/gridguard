@@ -33,7 +33,7 @@ export default function ResidentsPanel() {
     <section className="panel">
       <div className="panel-head">
         <div><div className="eyebrow">Amazon Cognito</div><h2 style={{ marginTop: 6 }}>Residents</h2>
-          <div className="sub">Residents get their flat as soon as they sign up. Only a sign-up whose flat could not be set waits here for you.</div></div>
+          <div className="sub">Sign-ups get their flat at once. Only problem sign-ups wait here.</div></div>
         {pending.length > 0 ? <span className="pill heat">{pending.length} waiting</span> : <span className="pill">{residents.length} active</span>}
       </div>
       {error && <p className="error">{error}</p>}
@@ -65,7 +65,7 @@ export default function ResidentsPanel() {
         </details>
       )}
       {msg && <p className="ok-msg" role="status" style={{ marginTop: 10 }}>{msg}</p>}
-      <p className="footnote">Passwords are stored only as a hash by Amazon Cognito. Nobody can view them; use “Send password reset” instead.</p>
+      <p className="footnote">Nobody can see passwords (Cognito keeps a hash). Use “Send password reset”.</p>
     </section>
   )
 }

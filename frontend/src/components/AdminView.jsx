@@ -29,7 +29,7 @@ function Alerts({ alerts }) {
         <span className="hm-wrap"><HealthMark alerts={alerts.length} /><b>{alerts.length ? `${alerts.length} open` : 'All healthy'}</b></span>
       </div>
       {alerts.length === 0 ? (
-        <p className="muted small">A physics check flags a geyser that keeps drawing full power long after its tank should be hot (1.3 × the modelled energy).</p>
+        <p className="muted small">Flags a geyser still at full power after its tank should be hot (over 1.3× the expected energy).</p>
       ) : (
         <div style={{ display: 'grid', gap: 10 }}>
           {alerts.map((a) => (
@@ -66,12 +66,12 @@ function Report() {
   return (
     <section className="panel report">
       <div className="panel-head">
-        <div><div className="eyebrow">Report for the building manager</div><h2 style={{ marginTop: 6 }}>Admin summary</h2></div>
+        <div><div className="eyebrow">Report</div><h2 style={{ marginTop: 6 }}>Admin summary</h2></div>
         <button className="btn primary" onClick={generate} disabled={busy}>{busy ? 'Writing…' : rep ? 'Regenerate' : 'Generate summary'}</button>
       </div>
       {error && <p className="error">{error}</p>}
       {!rep ? (
-        <p className="muted small">Three plain-language bullets written only from the computed metrics. Every number is checked against the data before it is shown; if a check fails, a fixed template is used instead.</p>
+        <p className="muted small">3 short points from the numbers. Each number is checked first.</p>
       ) : (
         <>
           <span className={`pill ${rep.source === 'bedrock' ? 'good' : ''}`} title={rep.source === 'bedrock' ? rep.model_id : rep.fallback_reason}>
