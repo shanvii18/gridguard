@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { usePoll } from '../usePoll'
-import { fmtDateTime, fmtTime } from '../time'
+import { fmtTime } from '../time'
 import ActionFeed, { ACTIONS, LiveBadge, advance, lastSeenMs, LIVE_SECONDS, startRun, useReplanPulse } from './ActionFeed'
 import Comparison from './Comparison'
 import LoadChart, { SERIES_COLORS } from './LoadChart'
@@ -141,28 +141,27 @@ function DemoControls({ data, flat, setFlat, run, setRun, refresh, offline, open
         <span className="drawer-right"><LiveBadge data={data} offline={offline} /><span className="chev" aria-hidden="true">{shown ? '▴' : '▾'}</span></span>
       </button>
       {shown && <div id="demo-tools" className="drawer-body">
-      {!live && !offline && <p className="small demo-off">The demo building isn't sending readings right now, so it can't react to these buttons yet. The badge turns green as soon as readings resume.</p>}
-      <p className="tiny dim" style={{ margin: '0 0 12px' }}>These buttons act on the simulated building through AWS IoT Core, so you can watch GridGuard react.</p>
+      {!live && !offline && <p className="small demo-off">Simulator is off. Buttons work once it runs.</p>}
       <div style={{ display: 'grid', gap: 12 }}>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Building load</div>
           <div className="row">{b('pump_on', <><Bolt style={{ width: 16 }} /> Water pump ON</>, 'cold')}{b('pump_off', 'Pump OFF')}{b('replan', 'Replan now')}</div>
-          <p className="tiny dim" style={{ margin: '6px 0 0' }}>The pump takes 5 kW the geysers can't use. GridGuard moves heating to make room.</p></div>
+          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Pump takes 5 kW. GridGuard makes room.</p></div>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Fault</div>
           <div className="row">
             <select value={flat} onChange={(e) => setFlat(e.target.value)} aria-label="Flat" style={{ width: 96 }}>{FLATS.map((f) => <option key={f}>{f}</option>)}</select>
             {b('inject_fault', 'Simulate stuck thermostat', 'danger')}{b('clear_fault', 'Fix it')}
           </div>
-          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Pick a flat (or click its window). Its geyser keeps heating when it should stop, and the admin gets a warning.</p></div>
+          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Pick a flat. Its geyser won't stop, you get an alert.</p></div>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Connectivity</div>
           <div className="row">{b('cloud_disconnect', 'Cut internet')}{b('cloud_reconnect', 'Restore internet')}</div>
-          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Without internet, each geyser follows the plan it already saved, so no new peak appears.</p></div>
+          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Geysers keep their saved plan. No new peak.</p></div>
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>Weather</div>
           <div className="row">{b('cold_wave_on', 'Cold wave')}{b('cold_wave_off', 'Cold wave over')}</div>
-          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Colder inlet water means longer heat-ups, so GridGuard starts earlier. The inlet figure is approximate.</p></div>
+          <p className="tiny dim" style={{ margin: '6px 0 0' }}>Colder water, earlier start (approx.).</p></div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {run ? <ActionFeed run={run} onClose={() => setRun(null)} /> : (
-        <p className="tiny dim" style={{ margin: '12px 0 0' }}>Press a button: each step is ticked only when live AWS data shows it happened.</p>
+        <p className="tiny dim" style={{ margin: '12px 0 0' }}>Each step ticks only when AWS confirms it.</p>
       )}
       </div>}
     </section>
@@ -290,7 +289,7 @@ export default function AdminView({ onResidentView }) {
                 <p className="hero-title" style={{ margin: 0 }}>
                   {total == null ? 'Waiting for the building to report.' : over
                     ? <>Above budget. <em>Pausing eligible heating.</em></>
-                    : <><em>{spare.toFixed(1)} kW</em> spare under the budget{stale ? ' at that reading' : ''}.</>}
+                    : <><em>{spare.toFixed(1)} kW</em> spare.</>}
                 </p>
                 <Forecast f={data.forecast} stale={stale} />
                 {building?.cold_wave && !stale && <p className="cold-chip">Cold wave · inlet ≈ {building.inlet_c} °C · heat-ups take longer, so heating starts earlier <span className="dim">(approximate)</span></p>}
@@ -302,7 +301,7 @@ export default function AdminView({ onResidentView }) {
               <div className="kpi"><div className="eyebrow">Opted out</div><div className="v">{optedOut}</div><div className="s">own timers</div></div>
             </div>
             <DemoControls data={data} flat={flat} setFlat={setFlat} run={run} setRun={setRun} refresh={refresh} offline={offline} open={demoOpen} setOpen={setDemoOpen} />
-            <p className="footnote" style={{ margin: 0 }}>Updated {fmtDateTime(data.generated_at)} · click a window to see that flat · building load is simulated</p>
+            <p className="footnote" style={{ margin: 0 }}>Updated {fmtTime(data.generated_at)} · tap a window for details</p>
           </div>
         </section>
         <UnderTheHood data={data} lastReplanAt={lastReplanAt} offline={offline} />
@@ -320,7 +319,7 @@ export default function AdminView({ onResidentView }) {
         <TodayImpact trace={trace} budget={limits.planning_budget_kw} ceiling={limits.ceiling_kw} />
         <div data-tour="comparison"><Comparison benchmark={data.benchmark} budgetKw={limits.planning_budget_kw} ceilingKw={limits.ceiling_kw} tariff={limits.tariff_inr_per_kwh} /></div>
       </>}
-      <p className="footnote">Simulated building of 50 flats with virtual geysers. Building figures are planning assumptions, not measured site data.</p>
+      <p className="footnote">Simulated building · not measured data.</p>
     </main>
   )
 }

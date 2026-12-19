@@ -31,14 +31,13 @@ export default function LoadChart({ trace, budgetKw, ceilingKw, stale = false, s
   // The title says what the chart really holds (e.g. 10 minutes of readings), not a fixed "2 hours".
   const spanMin = data.length > 1 ? Math.round((new Date(data.at(-1).t) - new Date(data[0].t)) / 60000) : 0
   const windowText = !data.length ? 'last 2 hours'
-    : spanMin >= 110 ? 'last 2 hours' : `${fmtTime(data[0].t)}–${fmtTime(data.at(-1).t)} IST (${Math.max(spanMin, 1)} min of readings)`
+    : spanMin >= 110 ? 'last 2 hours' : `${fmtTime(data[0].t)}–${fmtTime(data.at(-1).t)} IST`
   return (
     <section className={`panel lchart ${stale ? 'stale' : ''}`}>
       <div className="panel-head">
         <div>
-          <div className="eyebrow">Over time · {windowText}{stale && seenIso ? ` · feed paused since ${fmtTime(seenIso)} IST` : ''}</div>
-          <h2 style={{ marginTop: 6 }}>Building load over time (kW, simulated)</h2>
-          <div className="sub">Geysers fill only the space under the {budgetKw} kW budget. {ceilingKw} kW is the supply ceiling.{peak != null && <> Peak in this window: <b className="num">{peak} kW</b>.</>}</div>
+          <h2 style={{ marginTop: 0 }}>Building load (kW, simulated)</h2>
+          <div className="sub">{windowText}{peak != null && <> · peak <b className="num">{peak} kW</b></>}{stale && seenIso ? ` · paused ${fmtTime(seenIso)}` : ''}</div>
         </div>
         {data.length > 0 && <button className="btn link nowrap" onClick={() => setTable((t) => !t)}>{table ? 'Show chart' : 'Show as table'}</button>}
       </div>

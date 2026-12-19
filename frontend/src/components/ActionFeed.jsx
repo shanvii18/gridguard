@@ -236,7 +236,7 @@ export function LiveBadge({ data, offline = false }) {
   }
   if (offline) return <span className="live-badge off">☁ Cloud offline · last message {age} s ago</span>
   return (
-    <span className="live-badge off">⏸ Feed paused{last ? ` · last reading ${fmtTime(new Date(last).toISOString())} IST` : ''}</span>
+    <span className="live-badge off">⏸ Paused{last ? ` · ${fmtTime(new Date(last).toISOString())}` : ''}</span>
   )
 }
 

@@ -267,7 +267,7 @@ export default function Tower({ twin, totalKw, budgetKw = 68, ceilingKw = 72, am
 
         {/* ground */}
         <line x1="24" x2={X1 + 60} y1={GROUND + 1} y2={GROUND + 1} stroke="#33383f" />
-        {!compact && <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="12" fill="#a3abb5" fontFamily="var(--sans)">
+        {!compact && ambient && <text x={(X0 + X1) / 2} y={GROUND + 22} textAnchor="middle" fontSize="12" fill="#a3abb5" fontFamily="var(--sans)">
           {ambient ? 'GridGuard · 50 flats' : <>
             <tspan fill="#e8a33d" fontWeight="600">{counts.heating || 0} heating</tspan> · <tspan fill="#5aa9e6" fontWeight="600">{counts.ready || 0} ready</tspan> · 50 flats
           </>}
