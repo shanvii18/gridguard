@@ -25,7 +25,7 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
   if (!rows.length) {
     return (
       <section className="panel">
-        <h2>Without GridGuard vs individual timers vs GridGuard</h2>
+        <h2>Without vs timers vs GridGuard</h2>
         <p className="muted">No benchmark results yet. Run the 100-morning benchmark and upload it.</p>
       </section>
     )
@@ -36,9 +36,9 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
     <section className="panel">
       <div className="panel-head cmp-head">
         <div>
-          <div className="eyebrow">Benchmark · {benchmark.scenarios} seeded mornings · identical inputs</div>
-          <h2 style={{ marginTop: 6 }}>Without GridGuard vs individual timers vs GridGuard</h2>
-          <div className="sub">Same ready-by times, tanks, base-load and pump traces for every mode. Modelled, not measured.</div>
+          <div className="eyebrow">Benchmark · {benchmark.scenarios} mornings · same inputs</div>
+          <h2 style={{ marginTop: 6 }}>Without vs timers vs GridGuard</h2>
+          <div className="sub">Same inputs for every mode. Modelled, not measured.</div>
         </div>
         {red !== undefined && (
           <div className="cmp-big">
@@ -69,7 +69,7 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
         <div className="cmp-table">
           <table className="data">
           <thead>
-            <tr><th>Mode</th><th>Avg peak</th><th>Worst peak</th><th>Min over budget</th><th>On time</th><th>Energy</th></tr>
+            <tr><th>Mode</th><th>Avg peak</th><th>Worst peak</th><th>Min over</th><th>On time</th><th>Energy</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -84,8 +84,7 @@ export default function Comparison({ benchmark, budgetKw, ceilingKw, tariff }) {
       </div>
       {tariff ? <WhyBill rows={rows} tariff={tariff} ceilingKw={ceilingKw} /> : null}
       <p className="footnote">
-        Averages per morning from the simulator benchmark (modelled, not measured). GridGuard shifts <i>when</i> geysers heat, not how much
-        water is heated, so the energy is the same; the gain is the peak the building's supply has to carry.
+        Modelled averages per morning. GridGuard changes <i>when</i> geysers heat, not how much, so the gain is the peak.
       </p>
     </section>
   )
@@ -103,12 +102,12 @@ function WhyBill({ rows, tariff, ceilingKw }) {
       <div className="wb-col">
         <div className="eyebrow">Energy bill per morning</div>
         <div className="wb-v">₹{lo === hi ? lo : `${lo}–${hi}`}</div>
-        <p>About the same in every mode: the bill counts <b>units (kWh)</b>, and the same water gets heated. Tariff ₹{tariff}/kWh is an assumption.</p>
+        <p>Same in every mode: the bill counts <b>units (kWh)</b>, and the water is the same. Tariff ₹{tariff}/kWh assumed.</p>
       </div>
       <div className="wb-col hot">
         <div className="eyebrow">Peak the supply must carry</div>
         <div className="wb-v">{by.gridguard?.peak_kw_worst} <small>kW</small> <span className="wb-vs">vs {worstOther} kW</span></div>
-        <p>This is what changes. On the worst simulated morning GridGuard stays under the {ceilingKw} kW supply; without it the building needs far more than the supply allows.</p>
+        <p>What changes: on the worst morning GridGuard stays under {ceilingKw} kW; without it, the supply is overrun.</p>
       </div>
     </div>
   )

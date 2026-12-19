@@ -25,7 +25,7 @@ export default function TodayImpact({ trace, budget, ceiling }) {
   const unmanaged = BENCH.peakAvg.unmanaged
   if (!x) return (
     <section className="panel impact-card">
-      <p className="eyebrow">Today's impact · simulated building</p>
+      <p className="eyebrow">Today's impact · simulated</p>
       <h2>No live readings in the last 2 hours.</h2>
       <p className="muted">Start the building feed and this card fills in from real readings.</p>
     </section>
@@ -42,19 +42,19 @@ export default function TodayImpact({ trace, budget, ceiling }) {
     <section className="panel impact-card">
       <div className="panel-head">
         <div>
-          <p className="eyebrow">Today's impact · last {x.windowMin} min · simulated building</p>
-          <h2>Peak {x.peak.toFixed(1)} kW, {below.toFixed(1)} kW under the average without GridGuard.</h2>
+          <p className="eyebrow">Today's impact · last {x.windowMin} min · simulated</p>
+          <h2>Peak {x.peak.toFixed(1)} kW · {below.toFixed(1)} kW below without GridGuard.</h2>
         </div>
         <button type="button" className="btn ghost" onClick={share}>{copied ? 'Copied' : 'Share'}</button>
       </div>
       <div className="impact-tiles">
-        <div><b className="mono">{x.peak.toFixed(1)}<small> kW</small></b><span>Peak in window</span></div>
-        <div><b className="mono">{unmanaged.toFixed(1)}<small> kW</small></b><span>Without GridGuard, modelled avg</span></div>
+        <div><b className="mono">{x.peak.toFixed(1)}<small> kW</small></b><span>Peak</span></div>
+        <div><b className="mono">{unmanaged.toFixed(1)}<small> kW</small></b><span>Without GridGuard (avg)</span></div>
         <div><b className="mono">{x.overBudgetMin}<small> min</small></b><span>Above the {budget} kW budget</span></div>
         <div><b className="mono">{x.overCeilingMin}<small> min</small></b><span>Above the {ceiling} kW supply</span></div>
-        <div><b className="mono">{x.spareNow.toFixed(1)}<small> kW</small></b><span>Spare under the budget now</span></div>
+        <div><b className="mono">{x.spareNow.toFixed(1)}<small> kW</small></b><span>Spare now</span></div>
       </div>
-      <p className="footnote">Simulated, not measured. Live figures from 5-minute readings of the simulated building; the comparison is the {BENCH.mornings}-morning benchmark average.</p>
+      <p className="footnote">Simulated, not measured. Compared with the {BENCH.mornings}-morning benchmark.</p>
     </section>
   )
 }
