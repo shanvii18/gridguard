@@ -29,7 +29,7 @@ Same facts as `docs/writeup.md` (the full version). Pick the length the form all
 
 **Team.** Shanvi Verma (lead), Manas Mishra. Team Alpha (4GV9E4).
 
-**Links.** Repo: https://github.com/shanvii18/gridguard · Live app: https://gridguard.amplify.app · Video: VIDEO LINK HERE
+**Links.** Repo: https://github.com/shanvii18/gridguard · Live app: https://gridguard.amplify.app · Video: https://youtu.be/WxCjrj9bVeg
 
 ---
 

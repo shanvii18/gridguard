@@ -37,8 +37,8 @@ Hard deadline: form closes **Sun Dec 20, midnight IST**; submit by **Dec 20, 21:
 | 11 | Bedrock report + template fallback | ✅ | ✅ | ◐ | template works now; Bedrock only if the support case unblocks it (optional) |
 | H | Amplify Hosting live link (no DEMO banner) | ✅ | ✅ | ✅ | `main.<id>.amplifyapp.com` shows live data |
 | P2 | Quick Warm / Full Hot + vacation mode | ✅ | ✅ | ✅ | Heat now + request form offer Quick warm 40 °C / Full hot 55 °C · "Going away?" card: no heating until the return date, routines resume. See D9 |
-| V | Video ≤ 2:55 (script below) | ◐ footage recorded Dec 19 | — | ⬜ | unlisted YouTube link opens signed-out. Shot list ready: `docs/video-shot-list.md`; not recorded yet |
-| W | Writeup + README | ✅ final (`docs/writeup.md`) | — | ⬜ | submitted. Only the video link is missing (`VIDEO LINK HERE`) |
+| V | Video ≤ 2:55 (script below) | ✅ | — | ✅ | https://youtu.be/WxCjrj9bVeg (uploaded by Shanvi; opens signed-out, checked Dec 20) |
+| W | Writeup + README | ✅ final (`docs/writeup.md`) | — | ✅ | submitted on the form Dec 20; video link filled in writeup, short writeup and README |
 | P1 | Predictive overload / urgent hot water / cold-wave | ✅ | ✅ | ✅ | Started Dec 18 on Shanvi's call (all P0 accepted on AWS). Urgent "Heat now" first in line, never over 68 kW · Cold wave button → longer heat-ups start earlier · "Overload risk in ~N min (heuristic)" line on admin. See D8 |
 | UI | Premium SaaS look (Shanvi's UI v2 brief + her feedback) | ✅ | ✅ | ✅ | Live check Dec 19 00:51–01:01 IST (simulator + 30 seeded requests): 6/6 live, 20 geysers at 63–68 kW, pump ON → replan in 6 s and 66.8–67.5 kW, F07 stuck thermostat → alert in ~73 s, Fix it → resolved, Today's impact filled (peak 67.2 kW, 0 min over budget) |
 
@@ -275,7 +275,14 @@ tests/                    pytest + in-memory AWS fakes (run: .venv/Scripts/pytho
 - Blocked / needs from other:
 - Next:
 -->
-### 2026-12-20 IST — Manas → Shanvi  ← NEWEST, READ FIRST
+### 2026-12-20 12:05 IST — Manas → Shanvi  ← NEWEST, READ FIRST
+**🎉 Project SUBMITTED on the WeMakeDevs form (Manas, Dec 20 ~12:00 IST). Do NOT submit again (one per team).**
+- Video link https://youtu.be/WxCjrj9bVeg put in all 3 places (`docs/writeup.md`, `docs/writeup-short.md`, `README.md`); `grep -rn "VIDEO LINK HERE" docs README.md` returns nothing. Link checked: opens without sign-in.
+- Form answers (project, AWS use, contributions, AWS feedback) were written from `docs/writeup.md` facts; Shanvi please glance at your contributions line on the submission page.
+- **Tracker ticks changed:** V Code ✅ + Accept ✅ · W Accept ✅. Desktop Excel: update V and W the same way.
+- Nothing in code, site or AWS changed. Tests: 263 pass.
+
+### 2026-12-20 IST — Manas → Shanvi
 **GitHub `main` = `cc5b665` + this entry. Start with `git pull`.** Nothing changed in code, site, docs or AWS this slot (frozen). No simulator, no deploy.
 - **F07 stuck-thermostat alert: resolved** (Shanvi's session, Dec 20 00:20 IST). Nothing left open in AWS.
 - **YouTube link not received yet**, so `VIDEO LINK HERE` is still in 3 places: `docs/writeup.md` line 6, `docs/writeup-short.md` Links line, `README.md` line 5.

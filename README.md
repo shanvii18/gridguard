@@ -2,7 +2,7 @@
 
 **Hot water on time. A building that stays within its power budget.**
 
-AWS Winter Hacks 2026 · Team Alpha (Shanvi Verma, Manas Mishra) · **Live app:** https://gridguard.amplify.app · **Demo video:** VIDEO LINK HERE · **Writeup:** [docs/writeup.md](docs/writeup.md)
+AWS Winter Hacks 2026 · Team Alpha (Shanvi Verma, Manas Mishra) · **Live app:** https://gridguard.amplify.app · **Demo video:** https://youtu.be/WxCjrj9bVeg · **Writeup:** [docs/writeup.md](docs/writeup.md)
 
 In an apartment building, most storage geysers switch on in the same half hour before office and college. For
 example, a 50-flat building with a 30 kW base load reaches about 90 kW, but its 100 kVA supply safely gives about 72 kW.

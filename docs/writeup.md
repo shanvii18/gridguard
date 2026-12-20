@@ -3,7 +3,7 @@
 > Every building figure here is **modelled** (a simulated 50-flat building), not measured site data.
 
 **Team Alpha (4GV9E4):** Shanvi Verma, Manas Mishra · AWS Winter Hacks 2026
-**Live app:** https://gridguard.amplify.app · **Video:** VIDEO LINK HERE · **Code:** https://github.com/shanvii18/gridguard
+**Live app:** https://gridguard.amplify.app · **Video:** https://youtu.be/WxCjrj9bVeg · **Code:** https://github.com/shanvii18/gridguard
 
 ## The problem
 Anyone who has lived in an Indian apartment or hostel knows the winter morning rush: everyone wants hot water before 8, so every geyser goes on at once. We wanted the water to be ready on time without the whole building fighting for the same power.
